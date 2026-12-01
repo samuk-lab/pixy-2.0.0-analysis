@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# submit the aggregate (process-tree) memory arrays across all (stat x cores) combos
-# 20 seeds per cell: peak memory varies less across seeds than wall time, but the
-# 1-core pi/dxy cells are bimodal (~118 vs ~230 MB), so 10 is too few to summarise them
+# submit the process-tree memory arrays across all (stat x cores) combos, 20 seeds per cell
 # progress -> stderr; one job id per line -> stdout for dep chaining
 # vars: DEP, STATS, CORES, ARRAY_SPEC
 
@@ -43,6 +41,6 @@ for ncores in ${CORES}; do
       "${script}" | awk '{print $NF}')
 
     echo "  [submit] pixy_mem ${stat} cores=${ncores} → job ${jid}" >&2
-    echo "${jid}"   # stdout: one job id per line
+    echo "${jid}"
   done
 done

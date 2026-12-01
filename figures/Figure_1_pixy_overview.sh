@@ -1,36 +1,32 @@
 #!/usr/bin/env bash
-# figure 1 — hand-built pixy capabilities + development schematic (run under WSL)
-# writes Figure_1_pixy_overview.svg (vector master) and figs/Figure_pixy_overview.pdf
-# svg -> pdf via rsvg-convert / inkscape / cairosvg, else Windows Edge over WSL interop
-#   bash Figure_1_pixy_overview.sh
-# restyle: edit the colors block below; relayout: edit the svg heredoc
+# figure 1 — pixy capabilities + development schematic
+# writes Figure_1_pixy_overview.svg and figs/Figure1_pixy_overview.pdf
 
 set -euo pipefail
 
 ##########
-# colors — edit to restyle
+# colors
 ##########
-BG="#ffffff"            # page background
-TEXT_PRIMARY="#2C2C2A"  # column headers / neutral titles
-TEXT_SECONDARY="#5F5E5A" # neutral captions
-ARROW="#888780"         # connector arrows
-DIVIDER="#B4B2A9"        # horizontal rule between the two bands
+BG="#ffffff"
+TEXT_PRIMARY="#2C2C2A"  # headers / titles
+TEXT_SECONDARY="#5F5E5A" # captions
+ARROW="#888780"
+DIVIDER="#B4B2A9"        # rule between bands
 
-# per category: box fill / box stroke / title text / subtitle text
-# inputs band
+# per band: fill / stroke / title / subtitle
+# inputs
 TEAL_FILL="#E1F5EE";   TEAL_STROKE="#0F6E56";   TEAL_TITLE="#085041";   TEAL_SUB="#0F6E56"
-# pixy core band
+# pixy core
 PURPLE_FILL="#EEEDFE"; PURPLE_STROKE="#534AB7"; PURPLE_TITLE="#3C3489"; PURPLE_SUB="#534AB7"
-# outputs (per-statistic) band
+# outputs
 CORAL_FILL="#FAECE7";  CORAL_STROKE="#993C1D";  CORAL_TITLE="#712B13";  CORAL_SUB="#993C1D"
-# development & distribution band
+# development & distribution
 BLUE_FILL="#E6F1FB";   BLUE_STROKE="#185FA5";   BLUE_TITLE="#0C447C";   BLUE_SUB="#185FA5"
-# neutral note box (aggregation hint)
+# note box
 GRAY_FILL="#F1EFE8";   GRAY_STROKE="#5F5E5A";   GRAY_TEXT="#444441"
 # "new" badge
 AMBER_FILL="#FAC775";  AMBER_STROKE="#854F0B";  AMBER_TEXT="#633806"
 
-# font stack for all text
 FONT="'Helvetica Neue',Arial,sans-serif"
 
 ##########
@@ -39,14 +35,13 @@ FONT="'Helvetica Neue',Arial,sans-serif"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SVG="$SCRIPT_DIR/Figure_1_pixy_overview.svg"
 PDF_DIR="$SCRIPT_DIR/figs"
-PDF="$PDF_DIR/Figure_pixy_overview.pdf"
+PDF="$PDF_DIR/Figure1_pixy_overview.pdf"
 mkdir -p "$PDF_DIR"
 
 ##########
-# emit the svg (single source of truth)
+# emit svg
 ##########
-# colours from the variables above; special glyphs use XML numeric entities to
-# keep the body pure ASCII
+# glyphs as XML numeric entities to keep the body ASCII
 cat > "$SVG" <<EOF
 <svg width="680" height="420" viewBox="0 0 680 420" xmlns="http://www.w3.org/2000/svg" role="img">
 <title>pixy capabilities and development flowchart</title>
@@ -184,7 +179,7 @@ EOF
 echo "wrote $SVG"
 
 ##########
-# convert svg -> pdf: native tool if present, else Windows Edge via interop
+# svg -> pdf
 ##########
 if command -v rsvg-convert >/dev/null 2>&1; then
   rsvg-convert -f pdf -o "$PDF" "$SVG"
@@ -196,23 +191,6 @@ elif command -v cairosvg >/dev/null 2>&1; then
   cairosvg "$SVG" -o "$PDF"
   echo "wrote $PDF (cairosvg)"
 else
-  EDGE="/mnt/c/Program Files (x86)/Microsoft/Edge/Application/msedge.exe"
-  [ -f "$EDGE" ] || EDGE="/mnt/c/Program Files/Microsoft/Edge/Application/msedge.exe"
-  if [ ! -f "$EDGE" ]; then
-    echo "ERROR: no SVG->PDF converter found (rsvg-convert/inkscape/cairosvg) and Microsoft Edge is not available for fallback." >&2
-    echo "Install one, e.g.:  sudo apt-get install -y librsvg2-bin" >&2
-    exit 1
-  fi
-  # wrap svg in a print-sized html page so Edge prints 1:1, no margins
-  HTML="$(mktemp --suffix=.html)"
-  {
-    printf '%s' '<!DOCTYPE html><html><head><meta charset="utf-8"><style>@page{size:680px 420px;margin:0}html,body{margin:0;padding:0}svg{display:block}</style></head><body>'
-    cat "$SVG"
-    printf '%s' '</body></html>'
-  } > "$HTML"
-  HTML_WIN="$(wslpath -m "$HTML")"
-  PDF_WIN="$(wslpath -m "$PDF")"
-  "$EDGE" --headless=new --disable-gpu --no-pdf-header-footer "--print-to-pdf=${PDF_WIN}" "file:///${HTML_WIN}" >/dev/null 2>&1 || true
-  rm -f "$HTML"
-  [ -f "$PDF" ] && echo "wrote $PDF (Edge headless via WSL interop)" || { echo "ERROR: PDF was not produced." >&2; exit 1; }
+  echo "ERROR: no SVG->PDF converter found; install rsvg-convert, inkscape or cairosvg" >&2
+  exit 1
 fi

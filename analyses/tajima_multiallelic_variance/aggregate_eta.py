@@ -1,11 +1,7 @@
 #!/usr/bin/env python3
 """
-figure-2 comparison table from the per-window eta dumps.
-
-reads results/eta_raw/cell_*.raw.tsv (ploidy  D_multi  thetaw_multi  D_eta  thetaw_eta),
-prints per-ploidy mean and 2.5/97.5% quantiles of tajima's d and watterson's theta
-for the multiallelic vs mutation-count (eta) estimator. stored figure-2 'new_multi' /
-'new' means (0% missingness) and theory targets shown for validation.
+figure-2 comparison table from the per-window eta dumps in results/eta_raw/cell_*.raw.tsv.
+prints per-ploidy mean and 2.5/97.5% quantiles of tajima's d and watterson's theta, multiallelic vs eta, beside stored references.
 """
 
 from __future__ import annotations

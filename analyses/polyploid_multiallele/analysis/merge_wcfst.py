@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
-"""merge band-aid WC-FST-new columns into the diploid aggregated tables.
+"""merge WC-FST columns from the WC-only arms (wcfst_<arm>) into data/aggregated/dxy_<arm>.tsv; idempotent.
 
-for each diploid 2-pop arm a separate WC-only arm (wcfst_<arm>) re-simulated the
-same seeds and computed only pixy Weir-Cockerham FST. this joins fst_wc_new,
-fst_wc_new_multi, fst_wc_old from data/aggregated/wcfst_<arm>.tsv into
-data/aggregated/dxy_<arm>.tsv on (replicate, chromosome, window_pos_1), leaving
-other columns untouched. fst_wc_old is overwritten with the band-aid value (old
-pixy rerun at --fst_maf_filter 0). idempotent.
-
-usage:  python3 analysis/merge_wcfst.py                  # all 5 diploid arms
-        python3 analysis/merge_wcfst.py dxy_dip_2pop ...  # specific targets
+usage: python3 analysis/merge_wcfst.py [target_arm ...]  (default: the 5 diploid 2-pop arms)
 """
 from __future__ import annotations
 
@@ -19,8 +11,7 @@ import sys
 
 AGG = os.path.join(os.path.dirname(__file__), "..", "data", "aggregated")
 KEY = ("replicate", "chromosome", "window_pos_1")
-# fst_wc_old re-merged too: band-aid reruns old pixy at --fst_maf_filter 0,
-# overwriting the original maf-0.05-filtered (upward-biased) fst_wc_old
+# fst_wc_old overwritten: the WC-only arms rerun old pixy at --fst_maf_filter 0
 WC_COLS = ("fst_wc_new", "fst_wc_new_multi", "fst_wc_old")
 
 ARMS = [
@@ -67,7 +58,6 @@ def merge_arm(target_arm: str) -> None:
             for c in WC_COLS:
                 row[c] = src.get(c, "NA")
 
-    # existing columns, WC cols appended once
     out_cols = list(dxy_cols)
     for c in WC_COLS:
         if c not in out_cols:

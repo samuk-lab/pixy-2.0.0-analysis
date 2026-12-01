@@ -10,8 +10,7 @@
 #SBATCH --error=logs/run_pixy_%A_%a.err
 # array job: 2 arms x 2 variants = 4 tasks (biallelic / +multiallelic)
 # each task runs pixy pi+dxy then fst; outputs under data/<arm>/pixy_out/<variant>/
-# window 10 kb from arms.tsv; fst wc for diploid, hudson for ploidy > 2
-# (pixy 2.0.0 refuses wc on non-diploid)
+# fst wc for diploid, hudson for ploidy > 2 (pixy refuses wc on non-diploid)
 set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}}"
@@ -39,7 +38,7 @@ else
     FST_TYPE=hudson
 fi
 DATASET_DIR="${PROJECT_DIR}/data/${ARM_ID}"
-# all_sites.vcf.gz is the filtered all-sites vcf finalized by 05c_filter.sbatch
+# filtered all-sites vcf from 05c_filter.sbatch
 VCF="${DATASET_DIR}/vcfs/${ARM_ID}.all_sites.vcf.gz"
 POPS_SRC="${PROJECT_DIR}/config/pops_${ARM_ID}.tsv"
 PIXY_POPS="${DATASET_DIR}/pops_${ARM_ID}.pixy.tsv"

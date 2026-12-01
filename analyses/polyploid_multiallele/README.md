@@ -38,7 +38,7 @@ scripts run natively.
 | `analysis/per_seed_diploid.R` | → `per_seed_diploid.tsv` (Figure S2); WC-F<sub>ST</sub> for new pixy backfilled by `analysis/merge_wcfst.py` |
 | `analysis/calibrate_neutral_tajimaD.py` | Finite-sites Tajima's D reference line for Figure 3 (uses `../tajima_multiallelic_variance/`) |
 | `analysis/04_ploidy_grid.R` | → `ploidy_grid_summary.tsv`, the provenance of a hardcoded expected-d<sub>xy</sub> constant in `Inline_statistical_tests.R` |
-| `update_pixy_env.sbatch` | Repoint the pixy env to the `biallelic-fst` build for the F<sub>ST</sub> rerun; checked by `analysis/validate_fst_rerun.py` |
+| `analysis/validate_fst_rerun.py` | Bootstrap SEs for Figure 4 F<sub>ST</sub> (reported in `figures/figs/inline_stats.md` §5); needs the per-arm tables from an earlier run without `--fst_biallelic`, which are not shipped |
 
 ## Notes
 
@@ -51,4 +51,5 @@ columns in Figure 4; the finite-sites E[F<sub>ST</sub>] derivation is in
 ## Dependencies
 
 Conda envs in `envs/`: `pixy`, `old_pixy`, `vcfsim`, `vcftools`. The aggregated
-per-arm TSVs (~380 MB) are not tracked; regenerate them with steps `01`–`03`.
+per-arm TSVs in `data/aggregated/` (~360 MB) are stored with Git LFS; steps `01`–`03`
+regenerate them.

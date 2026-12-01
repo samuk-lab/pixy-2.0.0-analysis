@@ -1,13 +1,10 @@
 # figure 3 — ploidy x missingness sweep, multiallelic estimator (new_multi)
-# theoretical lines: finite-sites JC69 per stat, read from the summary TSVs
-# (thetaw = E(s*)/a_n, Tajima 1996 eq 15; fst = structured coalescent, alpha = 2)
+# expectation lines: finite-sites JC69, read from the summary TSVs
 
 suppressPackageStartupMessages({
   library(dplyr)
   library(readr)
   library(tidyr)
-  library(stringr)
-  library(forcats)
   library(ggplot2)
   library(patchwork)
 })
@@ -38,11 +35,7 @@ miss_tw_td <- read_tsv(file.path(POLY_DIR, "thetaw_tajimaD_summary.tsv"),
   filter(stat %in% c("thetaw", "tajimaD")) |>
   select(stat, ploidy, miss_pct, estimator, mean, ci_lo, ci_hi, theoretical)
 
-# fst_hudson uses the biallelic estimator (new); all other stats use the
-# multiallelic estimator (new_multi). Hudson FST is a ratio of observed
-# dissimilarity, so the multiallelic version is theta-dependent and sits ~0.6%
-# below the flat infinite-sites line, reading as bias where there is none; the
-# biallelic FST tracks that line. Same underlying pixy run, different FST column.
+# fst_hudson uses the biallelic estimator (its estimand is the flat line); others new_multi
 FST_ESTIMATOR <- "new"
 estimator_for_stat <- function(stat) if_else(stat == "fst_hudson", FST_ESTIMATOR, "new_multi")
 
@@ -53,7 +46,7 @@ dat <- bind_rows(miss_pi_dxy_fst, miss_tw_td) |>
                     labels = c("2n", "4n", "6n", "8n"))
   )
 
-# per-rep values for the violins (mean-of-windows per rep)
+# per-rep means for the violins
 per_rep <- bind_rows(
   read_tsv(file.path(POLY_DIR, "per_rep_missingness.tsv"), show_col_types = FALSE),
   read_tsv(file.path(POLY_DIR, "per_rep_thetaw_tajimaD.tsv"), show_col_types = FALSE)
@@ -79,18 +72,13 @@ dat <- dat |>
   mutate(stat = factor(stat, levels = c("pi", "dxy", "fst_hudson",
                                         "thetaw", "tajimaD")))
 
-# theoretical per (stat, ploidy, miss); flat for pi/dxy/fst/thetaw
-# tajimaD is n-normalised so its finite-sites floor slopes with missingness
+# flat except tajimaD, which slopes with missingness
 th <- dat |>
   distinct(stat, ploidy, miss_pct, theoretical) |>
   filter(!is.na(theoretical))
 
-# extend the theoretical line to the full panel width: keep the interior
-# points (preserves tajimaD's non-flat shape) and append endpoints at the
-# panel edges, linearly extrapolating the end segments. the edges depend on
-# the violin width (the widest x layer) + the default 5% expansion, so we
-# measure the trained x-range from a probe build rather than guess it, then
-# pin the axis to exactly that range so the extended line can't re-inflate it
+# extend expectation lines to the panel edges; x-range measured from a probe build
+# and pinned so the extension can't re-inflate it
 probe <- ggplot() +
   geom_violin(data = per_rep, aes(miss_pct, value, group = miss_pct),
               width = 0.12, position = "identity") +
@@ -123,10 +111,7 @@ th <- th |>
 
 multi_col <- "#0F6F57"
 
-# per-panel y-limits anchored to the theoretical line so every free_y axis
-# spans a comparable relative window. multiplicative band for pi/dxy/fst/thetaw;
-# tajimaD is near-zero so pad it by an absolute +/-0.25 instead. geom_blank
-# carries the limits through free_y
+# per-panel y-limits around the expectation (+/-10%, tajimaD +/-0.25), via geom_blank
 D_PAD <- 0.25
 ylim_panel <- dat |>
   group_by(stat, ploidy) |>
@@ -147,11 +132,12 @@ fig <- ggplot(dat, aes(miss_pct, mean)) +
   geom_violin(data = per_rep, aes(x = miss_pct, y = value, group = miss_pct),
               width = 0.12, colour = NA, fill = multi_col, alpha = 0.25,
               position = "identity", inherit.aes = FALSE) +
-  geom_line(aes(colour = "pixy 2.0.0"), linewidth = 0.7) +
+  geom_line(aes(colour = "pixy 2.2.3"), linewidth = 0.7) +
   geom_point(size = 1.6, colour = multi_col) +
+  # wide dash so the estimate shows through where they coincide
   geom_line(data = th,
             aes(miss_pct, theoretical, linetype = "theoretical"),
-            colour = "grey20", linewidth = 0.4, lineend = "round",
+            colour = "black", linewidth = 0.8, lineend = "butt",
             inherit.aes = FALSE) +
   geom_blank(data = ylim_panel, aes(miss_pct, y), inherit.aes = FALSE) +
   facet_grid(stat ~ ploidy,
@@ -165,8 +151,8 @@ fig <- ggplot(dat, aes(miss_pct, mean)) +
                      limits = c(x_lo, x_hi),
                      expand = c(0, 0),
                      oob = scales::oob_keep) +
-  scale_colour_manual(values = c("pixy 2.0.0" = multi_col), name = NULL) +
-  scale_linetype_manual(values = c(theoretical = "12"), name = NULL) +
+  scale_colour_manual(values = c("pixy 2.2.3" = multi_col), name = NULL) +
+  scale_linetype_manual(values = c(theoretical = "42"), name = NULL) +
   labs(x = "Missingness", y = "Mean estimate") +
   theme_pixy() +
   theme(strip.text.x = element_text(hjust = 0.5, face = "plain",

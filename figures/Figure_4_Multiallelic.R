@@ -5,10 +5,7 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(readr)
   library(tidyr)
-  library(stringr)
-  library(forcats)
   library(ggplot2)
-  library(patchwork)
 })
 
 script_dir <- tryCatch(
@@ -66,16 +63,9 @@ stat_labels <- c(
 )
 
 ##########
-# theoretical reference per (stat, ploidy, theta)
+# expectation lines
 ##########
-# one reference line per panel = finite-sites expectation in all three rows.
-# pi/dxy: E[pi] under JC finite sites (0.088 at theta = 0.1, not 0.100).
-# fst: E[FST]_finite = 1 - E[pi_w]/E[dxy], verified against these data 2026-07-15.
-# biallelic fst sits ~1.6% high here because it recovers the coalescent fst
-# (flat 0.237, Slatkin 1991) — a different estimand, not a broken estimator.
-# no single line flatters both; figure uses the same estimand as the pi/dxy rows.
-# analysis/finite_sites_fst_derivation.md carries both; summary TSV keeps both
-# expectations for the inline stats
+# finite-sites expectation in every row; fst = 1 - E[pi_w]/E[dxy]
 th_fst <- dat |>
   filter(stat == "fst_hudson", estimator == "new_multi") |>
   distinct(stat, ploidy, theta_nominal, theoretical)
@@ -90,24 +80,22 @@ th <- dat |>
 # one expectation per (stat, ploidy, theta); a second row makes geom_line zigzag
 stopifnot(nrow(th) == nrow(distinct(th, stat, ploidy, theta_nominal)))
 
-# short estimator labels for the colour legend
 estimator_labels_short <- c(new = "biallelic", new_multi = "multiallelic")
 
 ##########
-# panel a: mean estimate vs theta
+# panel a
 ##########
 p_a <- ggplot(dat,
               aes(theta_nominal, mean,
                   colour = estimator, group = estimator)) +
   geom_line(linewidth = 0.6) +
   geom_point(size = 2.0) +
+  # expectation line, as in figure 3
   geom_line(data = th,
             aes(x = theta_nominal, y = theoretical, linetype = "theoretical"),
-            colour = "grey20", linewidth = 0.4, lineend = "round",
+            colour = "black", linewidth = 0.8, lineend = "butt",
             inherit.aes = FALSE) +
-  # fix the fst row to 0.223 .. 0.247: the ~0.004 divergence is ~16% of panel
-  # height and legible, while 1 bootstrap SE (~5e-4) reads as noise. fixed not
-  # free so both ploidy columns share a scale
+  # fixed fst row limits so both ploidy columns share a scale
   geom_blank(data = tidyr::expand_grid(
                stat          = factor("fst_hudson", levels = levels(dat$stat)),
                ploidy        = factor(levels(dat$ploidy),
@@ -125,7 +113,7 @@ p_a <- ggplot(dat,
                       labels = estimator_labels_short, name = NULL,
                       guide  = guide_legend(direction = "vertical",
                                             override.aes = list(shape = NA))) +
-  scale_linetype_manual(values = c(theoretical = "12"), name = NULL) +
+  scale_linetype_manual(values = c(theoretical = "42"), name = NULL) +
   labs(x = expression(theta == 4 * N[e] * mu),
        y = "Mean estimate") +
   theme_pixy() +

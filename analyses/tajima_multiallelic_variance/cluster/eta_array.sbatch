@@ -7,17 +7,15 @@
 #SBATCH --cpus-per-task=1
 #SBATCH --output=logs/eta_%A_%a.out
 #SBATCH --error=logs/eta_%A_%a.err
-#
-# re-simulate figure-2 arms (one ploidy per task), pixy multiallelic tajima's d /
-# watterson theta vs the eta estimator
-#   sbatch --array=1-4 cluster/eta_array.sbatch
-#   override: sbatch --export=ALL,N_OBS=1500 ...
+# re-simulate figure-2 arms (one ploidy per task): pixy multiallelic vs eta tajima's d / watterson theta
+# writes results/eta_raw/cell_<ploidy>.raw.tsv
+# usage: sbatch --array=1-4 cluster/eta_array.sbatch  (override: --export=ALL,N_OBS=1500)
 set -eo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")/.." && pwd)}}"
 cd "$PROJECT_DIR"
 
-ENVS=/bigdata/samuklab/ksamuk/.conda/envs
+ENVS="${CONDA_ENVS_DIR:-${HOME}/.conda/envs}"
 export VCFSIM_PY="$ENVS/vcfsim/bin/python"
 export VCFSIM_SRC=""
 export ROUTEB_TMP="${SLURM_TMPDIR:-/tmp}"

@@ -57,7 +57,7 @@ Multiallelic-aware estimator recovers 100-100% of theory across ploidies.
 
 - **dxy, 2-pop diploid** (97560 windows): Pearson r = 1.000000000000 (1 - r = 0); mean|new-old| = 2.5e-16; max|new-old| = 5.1e-16
 
-- **WC-FST, 2-pop diploid (MAF-0 rerun; float math, not an integer ratio)** (97560 windows): Pearson r = 1.000000000000 (1 - r = 1.1e-16); mean|new-old| = 2.5e-15; max|new-old| = 5.1e-15
+- **WC-FST, 2-pop diploid (float math, not an integer ratio)** (97560 windows): Pearson r = 1.000000000000 (1 - r = 1.1e-16); mean|new-old| = 2.5e-15; max|new-old| = 5.1e-15
 
 
 For pi and dxy, agreement is at serialization round-trip precision
@@ -105,8 +105,7 @@ Multiallelic-aware estimator (the one plotted in Figure 3) for pi, dxy, theta_W
  whose estimand is that value -- filtering to biallelic sites removes visible
  homoplasy, so it recovers the coalescent ratio. The multiallelic-aware FST instead
  tracks the finite-sites E[FST](theta) (~0.2356 at this theta) and must NOT be
- scored against 0.237. (Before the 2026-07 FST fix new_multi FST equalled biallelic;
- that is no longer true, hence the explicit selection.)
+ scored against 0.237.
  bias = mean(estimate)
  - E, pooled over the whole grid; MCSE = SD/sqrt(n_sim) is the Monte Carlo
  precision of that bias (Morris, White & Crowther 2019), NOT a threshold the

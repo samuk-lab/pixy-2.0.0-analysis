@@ -50,10 +50,7 @@ fi
 # enable conda activate / env list / run inside scripts
 eval "$(conda shell.bash hook)"
 
-# clear the cached package index up front: a stale index predating a freshly
-# published pin can make a solve fail *after* the old env was removed (--force),
-# which once destroyed several envs during the 2.2.3 rerun. a clean index also
-# makes a from-scratch build reproduce the pinned versions in envs/*.yml.
+# clear stale index cache: a stale solve can fail after --force already removed the env
 conda clean --index-cache -y >/dev/null 2>&1 || true
 
 env_exists() {
@@ -93,7 +90,6 @@ done
 echo
 echo "[00_create_envs] Sanity checks:"
 
-# vcfsim: check imports, show cli if present
 conda run -n vcfsim python - <<'PY'
 import msprime
 import vcfsim
@@ -105,7 +101,6 @@ else
     echo "             note: vcfsim CLI not detected, but Python import succeeded"
 fi
 
-# vcftools env: expose both vcftools and bcftools
 if conda run -n vcftools vcftools --version >/dev/null 2>&1; then
     vcftools_version=$(conda run -n vcftools vcftools --version 2>&1 | head -1)
     bcftools_version=$(conda run -n vcftools bcftools --version 2>&1 | head -1)
@@ -115,7 +110,6 @@ else
     exit 1
 fi
 
-# pixy envs: pixy and samtools callable from the env
 for env in pixy old_pixy; do
     pixy_version=$(conda run -n "$env" pixy --version 2>&1 | head -1 || true)
     samtools_version=$(conda run -n "$env" samtools --version 2>&1 | head -1 || true)
@@ -133,19 +127,9 @@ for env in pixy old_pixy; do
 done
 
 ##########
-# patches applied to installed env source files
+# upstream source patches
 ##########
-# one upstream bug worked around, a literal find/replace in one env file.
-# apply_patch is idempotent: skips if already patched, warns if neither old nor
-# new pattern matches (upstream changed the line).
-#
-#   1. vcfsim SimulatorClass.row_changes() slices a pandas Series with .values,
-#      read-only in newer numpy/pandas. fix: add .copy().
-#
-# two old_pixy patches were dropped when the legacy pin moved 0.93.1 -> 0.95.01:
-# gzipped-vcf chromosome detection (0.95.01 selects gunzip -c via cat_prog) and
-# the --interval_start default (0.95.01 already defaults to min(pos_array)).
-# Both were fixed upstream between the two releases.
+# vcfsim row_changes() slices a read-only .values in newer numpy/pandas; fix: .copy()
 
 apply_patch() {
     # apply_patch <env> <path-glob-under-env-prefix> <label> <old> <new>

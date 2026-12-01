@@ -1,0 +1,6 @@
+level	min_copies	min_carriers	min_reads_per_carrier	description
+L0	1	1	0	baseline, no masking
+L1	1	1	2	each carrier has >= 2 reads supporting the allele
+L2	2	1	0	non-singleton: >= 2 copies in the sample
+L3	2	2	0	>= 2 carriers
+L4	2	2	2	>= 2 carriers, each with >= 2 supporting reads

@@ -37,7 +37,6 @@ DICT="${REF_FASTA%.fa}.dict"
 [[ -s "${REF_FASTA}"   ]] || die "Missing reference: ${REF_FASTA} — run 01_pick_regions.sh"
 [[ -s "${REF_FASTA}.fai" && -s "${DICT}" ]] || die "Reference index/dict missing for ${REF_FASTA}"
 
-# check every bam in the list exists
 missing=0
 while IFS= read -r bam_rel; do
     bam_abs="${PROJECT_DIR}/${bam_rel}"
@@ -121,7 +120,7 @@ gatk --java-options "-Xmx48g -XX:ParallelGCThreads=2" GenotypeGVCFs \
     --tmp-dir "${TMP_DIR}"
 [[ -s "${RAW_VCF}.tbi" ]] || bcftools index -t "${RAW_VCF}"
 
-# drop combined gvcf; keep the raw vcf (05c_filter finalizes the all-sites vcf)
+# drop combined gvcf; 05c_filter finalizes the raw vcf
 rm -f "${COMBINED_GVCF}"{,.tbi}
 
 info "[${ARM_ID}] raw all-sites VCF: ${RAW_VCF}"

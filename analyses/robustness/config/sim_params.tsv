@@ -1,0 +1,31 @@
+arm	stats	n_populations	sample_size	sample_split	ploidy_chr1	ploidy_chr2	sequence_length	Ne	mu	percent_missing_sites	percent_missing_genotypes	n_replicates	seed_start	split_time	fst_type	comparators	notes	recombination_rate
+pi_dip_1pop_theta005_miss00	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	7.267e-10	0	0	2000	1	NA	NA	NA	corner theta=0.005 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	7.267e-10
+pi_dip_1pop_theta005_miss25	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	7.267e-10	12	13	2000	1	NA	NA	NA	corner theta=0.005 x miss25 corner	7.267e-10
+pi_dip_1pop_theta005_miss75	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	7.267e-10	37	38	2000	1	NA	NA	NA	corner theta=0.005 x miss75 corner	7.267e-10
+dxy_dip_2pop_theta005_miss25	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	7.267e-10	12	13	2000	4000001	1000000	hudson	NA	corner theta=0.005 x miss25 corner; 0pct row = published dxy_dip_2pop_theta005	7.267e-10
+dxy_dip_2pop_theta005_miss75	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	7.267e-10	37	38	2000	4000001	1000000	hudson	NA	corner theta=0.005 x miss75 corner; 0pct row = published dxy_dip_2pop_theta005	7.267e-10
+pi_dip_1pop_theta025_miss00	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	3.6335e-9	0	0	2000	1	NA	NA	NA	corner theta=0.025 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	3.6335e-9
+pi_dip_1pop_theta025_miss25	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	3.6335e-9	12	13	2000	1	NA	NA	NA	corner theta=0.025 x miss25 corner	3.6335e-9
+pi_dip_1pop_theta025_miss75	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	3.6335e-9	37	38	2000	1	NA	NA	NA	corner theta=0.025 x miss75 corner	3.6335e-9
+dxy_dip_2pop_theta025_miss25	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	3.6335e-9	12	13	2000	4000001	1000000	hudson	NA	corner theta=0.025 x miss25 corner; 0pct row = published dxy_dip_2pop_theta025	3.6335e-9
+dxy_dip_2pop_theta025_miss75	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	3.6335e-9	37	38	2000	4000001	1000000	hudson	NA	corner theta=0.025 x miss75 corner; 0pct row = published dxy_dip_2pop_theta025	3.6335e-9
+pi_dip_1pop_theta100_miss00	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	1.4534e-8	0	0	2000	1	NA	NA	NA	corner theta=0.100 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	1.4534e-8
+pi_dip_1pop_theta100_miss25	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	1.4534e-8	12	13	2000	1	NA	NA	NA	corner theta=0.100 x miss25 corner	1.4534e-8
+pi_dip_1pop_theta100_miss75	pi,thetaw,tajimaD	1	10	NA	2	NA	100000	1720600	1.4534e-8	37	38	2000	1	NA	NA	NA	corner theta=0.100 x miss75 corner	1.4534e-8
+dxy_dip_2pop_theta100_miss25	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	1.4534e-8	12	13	2000	4000001	1000000	hudson	NA	corner theta=0.100 x miss25 corner; 0pct row = published dxy_dip_2pop_theta100	1.4534e-8
+dxy_dip_2pop_theta100_miss75	pi,dxy,fst	2	20	10,10	2	NA	100000	1720600	1.4534e-8	37	38	2000	4000001	1000000	hudson	NA	corner theta=0.100 x miss75 corner; 0pct row = published dxy_dip_2pop_theta100	1.4534e-8
+pi_oct_1pop_theta005_miss00	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	7.267e-10	0	0	2000	1	NA	NA	NA	corner theta=0.005 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	7.267e-10
+pi_oct_1pop_theta005_miss25	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	7.267e-10	12	13	2000	1	NA	NA	NA	corner theta=0.005 x miss25 corner	7.267e-10
+pi_oct_1pop_theta005_miss75	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	7.267e-10	37	38	2000	1	NA	NA	NA	corner theta=0.005 x miss75 corner	7.267e-10
+dxy_oct_2pop_theta005_miss25	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	7.267e-10	12	13	2000	7000001	1000000	hudson	NA	corner theta=0.005 x miss25 corner; 0pct row = published dxy_oct_2pop_theta005	7.267e-10
+dxy_oct_2pop_theta005_miss75	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	7.267e-10	37	38	2000	7000001	1000000	hudson	NA	corner theta=0.005 x miss75 corner; 0pct row = published dxy_oct_2pop_theta005	7.267e-10
+pi_oct_1pop_theta025_miss00	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	3.6335e-9	0	0	2000	1	NA	NA	NA	corner theta=0.025 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	3.6335e-9
+pi_oct_1pop_theta025_miss25	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	3.6335e-9	12	13	2000	1	NA	NA	NA	corner theta=0.025 x miss25 corner	3.6335e-9
+pi_oct_1pop_theta025_miss75	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	3.6335e-9	37	38	2000	1	NA	NA	NA	corner theta=0.025 x miss75 corner	3.6335e-9
+dxy_oct_2pop_theta025_miss25	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	3.6335e-9	12	13	2000	7000001	1000000	hudson	NA	corner theta=0.025 x miss25 corner; 0pct row = published dxy_oct_2pop_theta025	3.6335e-9
+dxy_oct_2pop_theta025_miss75	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	3.6335e-9	37	38	2000	7000001	1000000	hudson	NA	corner theta=0.025 x miss75 corner; 0pct row = published dxy_oct_2pop_theta025	3.6335e-9
+pi_oct_1pop_theta100_miss00	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	1.4534e-8	0	0	2000	1	NA	NA	NA	corner theta=0.100 x miss00 corner; 0pct baseline at r=mu (published 1-pop theta arm is r=0 and pi only)	1.4534e-8
+pi_oct_1pop_theta100_miss25	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	1.4534e-8	12	13	2000	1	NA	NA	NA	corner theta=0.100 x miss25 corner	1.4534e-8
+pi_oct_1pop_theta100_miss75	pi,thetaw,tajimaD	1	10	NA	8	NA	100000	1720600	1.4534e-8	37	38	2000	1	NA	NA	NA	corner theta=0.100 x miss75 corner	1.4534e-8
+dxy_oct_2pop_theta100_miss25	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	1.4534e-8	12	13	2000	7000001	1000000	hudson	NA	corner theta=0.100 x miss25 corner; 0pct row = published dxy_oct_2pop_theta100	1.4534e-8
+dxy_oct_2pop_theta100_miss75	pi,dxy,fst	2	20	10,10	8	NA	100000	1720600	1.4534e-8	37	38	2000	7000001	1000000	hudson	NA	corner theta=0.100 x miss75 corner; 0pct row = published dxy_oct_2pop_theta100	1.4534e-8

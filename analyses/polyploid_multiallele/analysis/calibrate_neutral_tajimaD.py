@@ -1,40 +1,7 @@
 #!/usr/bin/env python
-"""finite-sites neutral expectation of the multiallelic-corrected Tajima's D,
-per (ploidy x missingness) cell of the Figure-3 sweep.
-
-the reference line for D is the value the corrected estimator attains on
-finite-sites (homoplasy-generating) neutral data, not the infinite-sites ideal
-of 0. the mutation-count eta = sum(k-1) estimator removes the site-vs-mutation
-counting bias, but under JC69 homoplasy eta undercounts recurrent mutations,
-leaving a small negative floor (~ -0.01 to -0.04, deepening with missingness as
-the effective sample size drops). see ../../tajima_multiallelic_variance/handoff.md.
-
-per cell, replays vcfsim's post-processing on neutral msprime windows:
-  * percent_missing_genotypes -> per site, k_ind = round(pct/100 * n_ind) whole
-    individuals (all `ploidy` gene copies) set missing. count fixed per site, so
-    the called size drops to a constant (n_ind - k_ind) * ploidy gene copies.
-    moves E[D] (vcfsim SimulatorClass: hap_idx = s*ploidy .. (s+1)*ploidy = -1).
-  * percent_missing_sites -> whole sites dropped ~Bernoulli(pct); fewer sites per
-    window shrinks |D| toward 0.
-
-windows are finite-sites JC69 msprime (discrete genome, recurrent mutation ->
-multiallelic sites), matched to the vcfsim window (10 kb, r = mu, Ne, mu, 10
-individuals x ploidy gene copies), scored with eta_tajima.eta_stats. per-cell
-mean of D_eta is the `theoretical` reference consumed by 07_thetaw_tajimaD.R.
-
-genealogies are drawn ONCE per ploidy and shared across the 5 missingness cells,
-so the missingness shape is clean but the absolute level is one MC draw. default
-N_WINDOWS = 80000 (MCSE ~5e-4), at which the floor converges onto the pipeline's
-own neutral mean.
-
-modes:
-  * python calibrate_neutral_tajimaD.py           -> all 4 ploidies serial,
-    writes merged neutral_tajimaD_reference.tsv
-  * python calibrate_neutral_tajimaD.py <ploidy>  -> one ploidy, writes partial
-    neutral_tajimaD_reference.p<ploidy>.tsv (parallel; see run_calibrate_*.sh)
-  seeded per-ploidy (SEED + 1000*ploidy), so serial and parallel agree.
-
-env: pixy + scikit-allel + msprime. override the window count with N_WINDOWS.
+"""finite-sites neutral E[D] of the multiallelic-corrected Tajima's D per (ploidy, missingness) cell.
+replays vcfsim's missing-data masking on finite-sites JC69 msprime windows.
+usage: calibrate_neutral_tajimaD.py [ploidy]  (no arg: all -> neutral_tajimaD_reference.tsv; else .p<ploidy>.tsv)
 """
 from __future__ import annotations
 
@@ -57,8 +24,7 @@ PLOIDIES = [2, 4, 6, 8]      # -> n_chrom = 20, 40, 60, 80 sampled gene copies
 N_WINDOWS = int(os.environ.get("N_WINDOWS", "80000"))
 SEED = 20260628
 
-# Figure-3 missingness cells: (miss_pct, percent_missing_sites,
-# percent_missing_genotypes) as split in config/sim_params.tsv
+# (miss_pct, percent_missing_sites, percent_missing_genotypes) as in config/sim_params.tsv
 CELLS = [
     (0.00,  0,  0),
     (0.10,  5,  5),
@@ -71,12 +37,7 @@ HEADER = "ploidy\tmiss_pct\tn_chrom\tn_chrom_eff\tmean_D\tse_D\tn_windows\n"
 
 
 def apply_vcfsim_missing(mat, ploidy, n_ind, pct_site, pct_geno, rng):
-    """replay vcfsim's missing-data post-processing on a window's allele matrix.
-
-    mat is (n_sites, n_chrom) int allele indices, columns grouped by individual
-    (gene copies s*ploidy .. (s+1)*ploidy). returns a copy with dropped sites
-    removed and masked genotypes set to -1 (allel's missing sentinel).
-    """
+    """replay vcfsim's missing-data masking on a (n_sites, n_chrom) allele matrix; -1 = missing."""
     # missing sites: drop variant sites ~Bernoulli(pct_site)
     if pct_site > 0 and mat.shape[0] > 0:
         keep = rng.random(mat.shape[0]) >= (pct_site / 100.0)
@@ -99,22 +60,12 @@ def apply_vcfsim_missing(mat, ploidy, n_ind, pct_site, pct_geno, rng):
 
 
 def run_ploidy(ploidy, n_windows=N_WINDOWS):
-    """finite-sites D floor for one ploidy across all missingness cells.
-
-    seeded per ploidy (SEED + 1000*ploidy) so serial and parallel agree.
-    genealogies are simulated ONCE and every missingness mask applied to the
-    same draws (clean missingness shape).
-    """
+    """finite-sites D floor for one ploidy; genealogies shared across missingness cells."""
     rng = np.random.default_rng(SEED + 1000 * ploidy)
     n_chrom = N_IND * ploidy
 
-    # ploidy=1 keeps exactly n_chrom haploid gene-copy columns (per-individual
-    # missingness masking stays valid). use population_size=2*NE, NOT NE, to match
-    # the vcfsim timescale: msprime's top-level ploidy scales the coalescent (rate
-    # 1/(ploidy*N)); vcfsim leaves it at 2 (it sets ploidy only in the SampleSet,
-    # which controls sample count not timescale), so its timescale is 2*NE ->
-    # theta=4*NE*mu for every organism ploidy. ploidy=1,population_size=2*NE
-    # reproduces that; timescale is constant across ploidy, only n_chrom varies.
+    # ploidy=1 + population_size=2*NE matches vcfsim's coalescent timescale
+    # (theta = 4*NE*mu at every ploidy); only n_chrom varies
     anc = msprime.sim_ancestry(
         samples=n_chrom,
         ploidy=1,

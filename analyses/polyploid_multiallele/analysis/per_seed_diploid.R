@@ -1,12 +1,6 @@
 #!/usr/bin/env Rscript
-# per-vcf (per-seed) values for Figure S2: collapse each replicate's windows to
-# one value per (stat, estimator, miss_pct, replicate) via mean-of-windows -- the
-# same per-rep pooling 03_missingness_sweep.R uses for pi/dxy/WC-FST. diploid only.
-#   pi     from pi_dip_1pop[_miss*]  : new, old, vcftools
-#   dxy    from dxy_dip_2pop[_miss*] : new, old
-#   fst_wc from dxy_dip_2pop[_miss*] : new (band-aid), old, vcftools
-# -> analysis/per_seed_diploid.tsv (stat, estimator, miss_pct, replicate, value)
-# feeds the per-seed scatter matrix in Figure_S2_Diploid_OldNew.R
+# diploid per-seed values (mean of windows per replicate) of pi, dxy, fst_wc by estimator and miss_pct
+# -> per_seed_diploid.tsv, read by Figure_S2_Diploid_OldNew.R
 
 suppressPackageStartupMessages({
     library(tidyverse)
@@ -24,7 +18,6 @@ miss_of <- function(arm) {
     )
 }
 
-# per-rep mean-of-windows for a set of estimator columns in one arm's table
 per_seed_arm <- function(arm, stat, cols, prefix) {
     f <- file.path(AGG, paste0(arm, ".tsv"))
     if (!file.exists(f)) { warning("missing: ", f); return(tibble()) }

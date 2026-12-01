@@ -9,20 +9,9 @@
 #SBATCH --time=01:00:00
 #SBATCH --output=logs/%x.%j.out
 
-# regenerate the manuscript summary tables. runs the four figure-feeding summary
-# scripts against data/aggregated/, writing the *_summary.tsv files that
-# ../../../figures/ consume, plus sanity-check pdfs in analysis/figs/.
-#
-#   sbatch 04_run_R_analyses.sh        # under slurm
-#   ./04_run_R_analyses.sh             # locally
-#
-# Rscript from PATH by default; override with RSCRIPT=/path/to/Rscript
-#
-# qc / diagnostic scripts (01_baseline_check, 02_diagnose_residual, 04_ploidy_grid,
-# 09_vcftools_compare) live in analysis/diagnostics/ and are not run here.
-# 02_diagnose_residual.R needs a raw per-rep pixy output the runner deletes by
-# default (comment out the final rm -rf "$rep_work" in 02_run_arm.sh, run one
-# replicate, then invoke it with the saved rep_<seed>_pi.txt).
+# run the four figure-feeding summary scripts on data/aggregated/
+# -> *_summary.tsv (read by figures/) + sanity-check pdfs in analysis/figs/
+# usage: sbatch 04_run_R_analyses.sh or ./04_run_R_analyses.sh; RSCRIPT=/path/to/Rscript overrides
 
 set -euo pipefail
 

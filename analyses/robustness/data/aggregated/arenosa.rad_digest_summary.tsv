@@ -1,0 +1,3 @@
+arm	pair_id	chrom	chrom_len	n_cut1	n_cut2	n_loci	mean_locus_len	total_bp	frac_chrom
+arenosa	ecoRI_mspI	LR999451.1	25224288	7567	30748	866	347.6	300983	0.011932
+arenosa	pstI_mspI	LR999451.1	25224288	4418	30748	526	348.9	183528	0.007276

@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-# aggregate (process-tree) peak memory for the legacy pixy 0.95.01 baseline.
-#
-# the companion 05_memory_aggregate.sbatch does this for pixy 2.2.3. both are
-# needed: comparing a process-tree peak for the new version against the
-# `/usr/bin/time %M` figure recorded for the old one would compare a sum over
-# concurrent workers to a single-process maximum, which is the very conflation
-# this benchmark exists to remove. 0.95.01 is single-core, so its tree peak and
-# process peak should agree closely -- but that has to be measured, not assumed,
-# and the zarr build is part of the timed workflow.
-#
-# STAT passed via --export. one seed per array task.
-# env: old_pixy (envs/pixy_old.yml -- pixy 0.95.01, self-reports "0.95.0")
+# process-tree peak memory for pixy 0.95.01 (companion to 05_memory_aggregate.sbatch); appends to data/results/pixy_mem_old_*.tsv.
+# STAT passed via --export; one seed per array task
+# env: old_pixy (envs/pixy_old.yml)
 #SBATCH --job-name=pixy_mem_old
 #SBATCH --output=logs/pixy_mem_old_%x_%A_%a.out
 #SBATCH --error=logs/pixy_mem_old_%x_%A_%a.err
@@ -133,5 +124,4 @@ flock -x "${LOCKFILE}" \
 
 echo "Seed ${seed} | stat=${STAT} | 0.95.01 | tree_peak=${tree_peak}kB proc_peak=${proc_peak}kB (${n_at_peak} procs, ${n_samples} samples) | status=${status}"
 
-# zarr stores are large; keep the summary, drop the intermediates
 rm -rf "${ZARR_SEED}" "${RUN_DIR}"

@@ -39,9 +39,7 @@ hold exactly. Compare `sd(D_new)` in the JC69 arm against that control (≈0.88 
 not against 1.0 — this is an estimator correction, not a calibrated test statistic.
 
 > `allel.read_vcf` defaults to diploid and silently truncates polyploid genotypes;
-> always pass `numbers={"calldata/GT": ploidy}`. An earlier round of this analysis was
-> retracted over that bug, and its Route A/B and self-normalisation scripts have been
-> dropped from this copy.
+> always pass `numbers={"calldata/GT": ploidy}`.
 
 ## Dependencies
 

@@ -1,13 +1,10 @@
 # figure s2 — diploid old vs new agreement per VCF (rows = pi/dxy/WC FST, cols = missingness)
-# per-seed value = mean across that replicate's windows; vcftools excluded
-# WC-FST "new" from the wcfst_dip_2pop arms, merged into dxy_dip_2pop (merge_wcfst.py)
+# per-seed value = mean across a replicate's windows; WC-FST via merge_wcfst.py
 
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
   library(readr)
-  library(stringr)
-  library(purrr)
   library(ggplot2)
   library(ggh4x)
 })
@@ -31,11 +28,11 @@ dat <- read_tsv(file.path(POLY_DIR, "per_seed_diploid.tsv"),
 
 if (nrow(dat) == 0) {
   stop("per_seed_diploid.tsv is empty. Run analysis/per_seed_diploid.R after ",
-       "the WC-FST band-aid run and merge_wcfst.py have landed.")
+       "the WC-FST arms have run and merge_wcfst.py has merged them.")
 }
 
 ##########
-# build old-vs-new pairs (drop vcftools)
+# old-vs-new pairs
 ##########
 stat_label <- c(pi = "pi", dxy = "d[xy]", fst_wc = "F[ST]~(WC)")
 
@@ -45,7 +42,6 @@ wide <- dat |>
   pivot_wider(names_from = estimator, values_from = value) |>
   filter(!is.na(old), !is.na(new))
 
-# row facet: stat (parsed label). col facet: missingness
 wide <- wide |>
   mutate(
     stat = factor(stat, levels = c("pi", "dxy", "fst_wc")),
@@ -53,18 +49,13 @@ wide <- wide |>
                   levels = scales::percent(sort(unique(miss_pct)), accuracy = 1))
   )
 
-# per-panel old-vs-new R^2, annotated in each cell so no regression is shown
-# cell by cell (pi/dxy are integer ratios and match to machine precision; WC-FST
-# is a floating-point ratio, so its R^2 is 1.00 to two decimals, not identical)
 r2_lab <- wide |>
   group_by(stat, miss) |>
   summarise(r2 = cor(old, new)^2, .groups = "drop") |>
-  # quote the value so plotmath prints "1.00" literally; unquoted it is parsed as
-  # the number 1.00 and rendered as "1"
+  # quoted so plotmath prints "1.00", not "1"
   mutate(label = sprintf('R^2 == "%.2f"', r2))
 
-# shared x limits per stat (old and new are same units, so this fits y too);
-# y handled by free_y below
+# shared x limits per stat row
 stat_levels <- levels(wide$stat)
 row_lims <- wide |>
   group_by(stat) |>
@@ -77,8 +68,7 @@ x_scales <- Map(function(lo, hi) scale_x_continuous(limits = pad(lo, hi)),
 ##########
 # plot
 ##########
-# facet_grid shares x down columns, so use ggh4x to free x per panel and pin
-# each stat-row to a shared x range via facetted_pos_scales. y is free_y
+# ggh4x frees x per panel; facetted_pos_scales pins each row to a shared range
 fig <- ggplot(wide, aes(old, new)) +
   geom_abline(slope = 1, intercept = 0,
               linetype = "dashed", colour = "grey30", linewidth = 0.4) +
@@ -89,8 +79,7 @@ fig <- ggplot(wide, aes(old, new)) +
   facet_grid2(stat ~ miss, scales = "free", independent = "x",
               labeller = labeller(stat = as_labeller(stat_label, label_parsed))) +
   facetted_pos_scales(x = rep(x_scales, each = nlevels(wide$miss))) +
-  # 0.95.01 is the legacy comparator actually installed; it is code-identical to
-  # the 0.95.02 of Korunes & Samuk 2021 (that diff touches only README and docs).
+  # 0.95.01 is code-identical to the published 0.95.02 (docs-only diff)
   labs(x = "pixy 0.95.01 estimate",
        y = "pixy 2.2.3 estimate") +
   theme_pixy() +

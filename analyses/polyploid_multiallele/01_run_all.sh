@@ -28,14 +28,7 @@
 #
 #
 #
-# PARTITION / TIMELIMIT override the sbatch defaults for the arm arrays and the
-# concat job. DEPENDENCY gates the arm arrays only (concat keeps its afterok):
-#
-#   PARTITION=short TIMELIMIT=01:45:00 DEPENDENCY=afterok:12345 \
-#       ./01_run_all.sh --include theta
-#
-#
-#
+# env PARTITION / TIMELIMIT override sbatch defaults; DEPENDENCY gates the arm arrays only
 
 set -euo pipefail
 
@@ -67,20 +60,14 @@ PARAMS_TSV="${PARAMS_TSV:-config/sim_params.tsv}"
 N_ARRAY_TASKS="${N_ARRAY_TASKS:-100}"
 CONCURRENT="${CONCURRENT:-50}"
 
-# optional partition / walltime override (e.g. PARTITION=short TIMELIMIT=01:45:00).
-# applied to both the arm arrays and the concat job; empty = script defaults.
 PARTITION="${PARTITION:-}"
 TIMELIMIT="${TIMELIMIT:-}"
 SBATCH_EXTRA=()
 [[ -n "$PARTITION" ]] && SBATCH_EXTRA+=(--partition "$PARTITION")
 [[ -n "$TIMELIMIT" ]] && SBATCH_EXTRA+=(--time "$TIMELIMIT")
 
-# optional gate for the arm arrays (e.g. DEPENDENCY=afterok:12345 to hold them
-# behind an env-setup job). sbatch does NOT read a SBATCH_DEPENDENCY env var, so
-# pass it as an explicit flag.
-# kept out of SBATCH_EXTRA: that array also goes to the concat job, and a second
-# --dependency would override concat's afterok on the arms, letting it aggregate
-# before they finish.
+# sbatch ignores a SBATCH_DEPENDENCY env var; kept out of SBATCH_EXTRA so it
+# does not override concat's afterok on the arms
 DEPENDENCY="${DEPENDENCY:-}"
 ARM_SBATCH_EXTRA=()
 [[ -n "$DEPENDENCY" ]] && ARM_SBATCH_EXTRA+=(--dependency "$DEPENDENCY")
@@ -92,8 +79,6 @@ fi
 
 mkdir -p logs data
 
-# discover arms via awk: one arm name per line, filtered by include/exclude
-# regex and the legacy flag
 ARMS=$(awk -F'\t' -v inc_re="$INCLUDE" -v exc_re="$EXCLUDE" -v keep_legacy="$INCLUDE_LEGACY" '
     NR==1 {
         for (i=1; i<=NF; i++) col[$i]=i
@@ -152,10 +137,8 @@ if (( DRY_RUN )); then
     exit 0
 fi
 
-# build dependency list for concat
 DEP=$(IFS=':'; echo "${ARM_JOB_IDS[*]}")
 
-# pass the same ARMS list to concat so it doesn't rediscover
 CONCAT_JOB=$(sbatch --parsable \
     --dependency=afterok:"$DEP" \
     --export=ALL,ARMS="$(echo "$ARMS" | tr '\n' ' ')" \

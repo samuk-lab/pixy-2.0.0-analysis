@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# aggregate (process-tree) peak memory for pixy 2.2.3 at one core count
-# /usr/bin/time %M in 02/03 reports the largest single process, not the sum over
-# concurrent workers. this samples the whole process tree so parent + workers are
-# counted simultaneously. reports both quantities so they can be compared directly.
-# STAT, N_CORES, RUN_TAG passed via --export. one seed per array task
+# process-tree peak memory for pixy 2.2.3 at one core count; appends to data/results/pixy_mem_*.tsv.
+# STAT, N_CORES, RUN_TAG passed via --export; one seed per array task
 # env: new_pixy (envs/pixy_new.yml)
 #SBATCH --job-name=pixy_mem
 #SBATCH --output=logs/pixy_mem_%x_%A_%a.out
@@ -77,9 +74,7 @@ out_file="${WORK_DIR}/${prefix}_${STAT}.txt"
 run_log="${WORK_DIR}/pixy_${seed}.log"
 sample_out="${WORK_DIR}/tree_rss_${seed}.txt"
 
-# sample the process TREE from /proc. an earlier version launched pixy under
-# setsid and filtered ps by pgid, but setsid forks, so $! was the wrapper's pid
-# and matched nothing -- every sample summed to zero (NO_SAMPLES).
+# sample the tree from /proc; don't wrap pixy in setsid (it forks, so $! is the wrong pid)
 start_s=$(date +%s.%N)
 pixy --stats "${STAT}" \
      --vcf "${vcf}" \

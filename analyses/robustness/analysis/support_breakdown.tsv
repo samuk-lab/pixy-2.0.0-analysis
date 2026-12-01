@@ -1,0 +1,3 @@
+arm	species	n_multi_sites	n_extra_alleles	extra_per_site	frac_singleton	frac_copies_ge2	median_copies	frac_one_carrier	median_carriers	n_reads_known	frac_reads_unknown	median_reads_total	median_min_reads	frac_weak_carrier	frac_min_reads_ge5	frac_singleton_or_weak
+anopheles	Anopheles gambiae	126088	128771	1.021278789416915	0.659605035295214	0.34039496470478603	1	0.682840080452897	1	128771	0	18	13	0.003673187285957242	0.9443042299896716	0.6628200448858826
+arenosa	Arabidopsis arenosa	30114	30833	1.0238759381018796	0.35173353225440274	0.6482664677455973	2	0.46609152531378717	2	30833	0	8	3	0.09512535270651575	0.28855447085914443	0.44189666915318004

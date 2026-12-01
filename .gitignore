@@ -17,7 +17,7 @@ logs/
 *.err
 slurm-*.out
 
-# Large regeneratable data (not tracked; see README "Regenerating the input data")
+# large regeneratable data (not tracked; rebuilt by the pipelines)
 **/data/raw/
 **/data/vcfs/
 **/data/reference/
@@ -36,3 +36,9 @@ analyses/tajima_multiallelic_variance/data/
 .DS_Store
 Thumbs.db
 .Rproj.user
+
+# robustness: only the aggregated tables are tracked; the rest of data/ is regenerated
+analyses/robustness/data/*
+!analyses/robustness/data/aggregated/
+analyses/robustness/analysis/figs/
+analyses/robustness/analysis/per_rep_corner.tsv

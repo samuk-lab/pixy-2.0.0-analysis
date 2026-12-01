@@ -19,9 +19,7 @@ require_tool curl
 require_tool samtools
 require_tool bgzip
 
-# vectorbase AgamP4 headers are AgamP4_2R; ena Ag1000G bams use bare 2R.
-# strip the AgamP4_ prefix so bam and targets bed agree. arenosa
-# (GCA_905216605.1) already uses bare accessions (LR999451.1), no rewrite
+# vectorbase AgamP4 headers are AgamP4_2R; ena Ag1000G bams use bare 2R
 strip_chrom_prefix_anopheles() {
     sed -E 's/^>AgamP4_([0-9]+[LR]|X)\b/>\1/'
 }
@@ -81,7 +79,6 @@ while IFS=$'\t' read -r arm_id species ploidy refname refurl chrom chrom_size \
         samtools faidx "${full_fa}"
     fi
 
-    # target chrom must be in the fai
     if ! awk -v c="${chrom}" 'BEGIN{FS="\t"} $1 == c {found=1} END{exit found?0:1}' \
               "${full_fa}.fai"; then
         echo "ERROR: chromosome '${chrom}' not in ${full_fa}.fai. Available chroms:" >&2
@@ -119,7 +116,6 @@ while IFS=$'\t' read -r arm_id species ploidy refname refurl chrom chrom_size \
         if command -v gatk >/dev/null 2>&1; then
             gatk CreateSequenceDictionary -R "${subset_fa}" -O "${dict}"
         else
-            # shell out to gatk env if gatk not on path
             mamba run -n empirical_tests_gatk gatk CreateSequenceDictionary \
                 -R "${subset_fa}" -O "${dict}"
         fi

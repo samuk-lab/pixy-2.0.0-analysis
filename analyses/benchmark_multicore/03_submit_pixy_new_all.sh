@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
 # submit pixy 2.2.3 array jobs across all (stat x cores) combos
-# called standalone or from 03b_submit_pixy_new_fst_only.sh
 # progress -> stderr; one job id per line -> stdout for dep chaining
 # vars: DEP, STATS, CORES, ARRAY_SPEC
 
@@ -25,7 +24,7 @@ for ncores in ${CORES}; do
     dep_args=()
     [[ -n "${DEP}" ]] && dep_args=(--dependency="${DEP}")
 
-    # mem ceilings, not measured; re-tune from seff. peak rss in all_cells_long.tsv
+    # mem ceilings, not measured
     case "${ncores}" in
       1|2)  mem_mb=8192  ;;   #  8G
       4|8)  mem_mb=12288 ;;   # 12G
@@ -43,6 +42,6 @@ for ncores in ${CORES}; do
       "${script}" | awk '{print $NF}')
 
     echo "  [submit] pixy_new ${stat} cores=${ncores} → job ${jid}" >&2
-    echo "${jid}"   # stdout: one job id per line
+    echo "${jid}"
   done
 done

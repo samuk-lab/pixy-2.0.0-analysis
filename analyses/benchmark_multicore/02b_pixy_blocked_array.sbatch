@@ -1,31 +1,6 @@
 #!/usr/bin/env bash
-# blocked timing benchmark -- supersedes 02_pixy_old_array.sbatch and
-# 03_pixy_new_array.sbatch for Figure 2a. those two remain valid but collect
-# each (version x cores) cell in a separate array at a separate time, so the
-# panel-a ratio median(0.95.01) / median(2.2.3 @ n) divides two numbers measured
-# under different cluster load. that is unfixable by scheduling: /bigdata is
-# shared and other users cannot be kept off it.
-#
-# instead, one array task = one (stat, seed) BLOCK, running all six measurements
-# back to back on one node:
-#
-#     0.95.01 (1 core) -> 2.2.3 @ 1 -> @2 -> @4 -> @8 -> @16
-#
-# so every ratio is formed from runs taken minutes apart under the same ambient
-# load, and ambient load largely cancels. two further protections:
-#
-#   1. the vcf is copied to node-local scratch and every run reads it from
-#      there, with all pixy scratch (zarr, outputs) local too. only the summary
-#      append touches /bigdata. the shared filesystem is out of the timed path.
-#   2. run order is rotated by seed so no run type sits permanently first, where
-#      it would pay the cold-cache cost for the rest of the block.
-#
-# output is written to the SAME per-cell summary TSVs as 02/03, so
-# 04_aggregate_summaries.sh and Figure_2_Performance.R need no changes. the
-# pairing is recoverable by joining cells on Seed.
-#
-# one array of 300 tasks = 3 stats x 100 seeds, interleaved so the stats stay
-# mixed in time. resubmit failures with an explicit --array list.
+# blocked timing benchmark (Figure 2a): one task = one (stat, seed) block of 0.95.01 and 2.2.3 @1/2/4/8/16 cores on node-local scratch.
+# appends to the same per-cell summary TSVs in data/results/ as 02/03; 300 tasks = 3 stats x 100 seeds.
 # env: old_pixy (envs/pixy_old.yml), new_pixy (envs/pixy_new.yml)
 #SBATCH --job-name=pixy_block
 #SBATCH --output=logs/pixy_block_%A_%a.out
@@ -34,9 +9,8 @@
 #SBATCH --cpus-per-task=16
 #SBATCH --mem=16G
 #SBATCH --partition=intel
-# worst observed block is ~16 min (old 280s + new 236/248/86/43/39s)
 #SBATCH --time=0-01:30:00
-# 24 x 16 cpus = 384 = the samuklab group cap
+# 24 x 16 cpus = 384 = the group cpu cap
 #SBATCH --array=1-300%24
 
 set -euo pipefail
@@ -49,12 +23,7 @@ PROJECT_DIR="${PROJECT_DIR:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}}
 VCF_DIR="${PROJECT_DIR}/data/vcfs/dm_10Mb"
 LOG_DIR="${PROJECT_DIR}/logs"
 RESULTS_DIR="${PROJECT_DIR}/data/results"
-# node-local disk, keeping /bigdata out of the timed path. Use /tmp: it is
-# node-local, has a sticky bit (safe in a shared dir), and is writable by the job
-# on every compute node. NOT /scratch/$USER -- that per-user dir exists root-owned
-# on compute nodes so a subdir create is denied there, and /scratch top-level has
-# no sticky bit. The node probe showed /tmp at 91 GB free / 206 MB/s, ample for a
-# 42 MB VCF copy plus zarr, which each task cleans up on exit.
+# node-local; not /scratch/$USER, which is root-owned on compute nodes
 LOCAL_BASE="${LOCAL_BASE:-/tmp}"
 WINDOW=25000
 CHUNK=25000
@@ -100,7 +69,6 @@ command -v flock         >/dev/null 2>&1 || { echo "flock not on PATH" >&2; exit
 
 mkdir -p "${LOG_DIR}" "${RESULTS_DIR}"
 
-# headers, once per summary file
 init_header() {
   local f="$1"
   flock -x "${f}.lock" bash -c "
@@ -128,9 +96,7 @@ fi
 
 mkdir -p "${LOCAL_BASE}" || { echo "cannot create ${LOCAL_BASE} on ${HOSTNAME}" >&2; exit 1; }
 BLOCK_DIR="${LOCAL_BASE}/pixy_block_${SLURM_JOB_ID:-$$}_${STAT}_${seed}"
-# nothing purges /scratch (it holds files here from weeks ago), so clean up on the
-# way out for signals too, not just a normal exit -- a walltime kill would
-# otherwise strand the vcf copy and zarr store on the node
+# clean up on signals too, or a walltime kill strands the copy on the node
 trap 'rm -rf "${BLOCK_DIR}"' EXIT INT TERM
 mkdir -p "${BLOCK_DIR}"
 

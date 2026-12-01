@@ -10,10 +10,8 @@ mkdir -p "${LOG_DIR}"
 CHAIN=false
 [[ "${1:-}" == "--chain" ]] && CHAIN=true
 
-# find sbatch, fall back to hpcc path
-SBATCH="$(command -v sbatch 2>/dev/null || \
-          echo /opt/linux/rocky/8.x/x86_64/pkgs/slurm/24.11.1/bin/sbatch)"
-[[ -x "${SBATCH}" ]] || { echo "sbatch not found at ${SBATCH}" >&2; exit 1; }
+SBATCH="${SBATCH:-$(command -v sbatch 2>/dev/null || true)}"
+[[ -x "${SBATCH}" ]] || { echo "sbatch not found; set SBATCH" >&2; exit 1; }
 
 submit_env() {
   # args: env name, yml filename under envs/
@@ -30,7 +28,7 @@ submit_env() {
             set +u; source ~/.bashrc; set -u
             # clear the cached conda-forge index first: a stale index predating a
             # freshly published pin can make the solve fail *after* the old env was
-            # already removed, destroying it (see RERUN_HANDOFF run log).
+            # already removed, destroying it.
             mamba clean --index-cache -y 2>/dev/null || true
             mamba env remove -n '${name}' -y 2>/dev/null || true
             mamba env create -f '${yml}' -n '${name}'

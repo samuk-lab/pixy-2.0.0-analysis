@@ -1,29 +1,7 @@
 """
-closed-form finite-sites (Jukes-Cantor, constant rate) expectations from
-Tajima (1996), Genetics 143:1457-1465. doi:10.1093/genetics/143.3.1457
-
-analytic targets for pixy's watterson's theta estimators:
-
-  * E(s)/a1(n)   -- site-counting watterson estimator (Eq 6). pixy's multiallelic
-                    theta_W, the e_thetaW_jc69 line in 07_thetaw_tajimaD.R.
-  * E(s*)/a1(n)  -- mutation-counting (eta = sum k-1) estimator (Eq 15). the
-                    branch multiallelic-mutation-count-theta-d.
-  * E(pi)        -- JC69 saturation of pairwise differences (Eq 8).
-
-Tajima's s* is our eta: "the minimum number of mutations is the number of
-nucleotides minus one", s* = q2 + 2 q3 + 3 q4 (Eq 14), E(s*) = 3 - 4 p_ijk
-(Eq 15), p_ijk = prob a particular nucleotide is absent from the sample.
-
-subset-occupancy prob (site uses only m specified nucleotides) via rising
-factorials x^(n) = Gamma(x+n)/Gamma(x):
-
-    P_m(theta, n) = (m*theta/3)^(n) / (4*theta/3)^(n)
-
-    E(s)  = 1 - 4 * P_1     (monomorphic for one nucleotide)
-    E(s*) = 3 - 4 * P_3     (one nucleotide absent)
-
-theta = 4*N*v (N effective size, v mutation rate per site per generation);
-n = sampled gene copies. verified against Tajima 1996 Table 1 (run as script). pure stdlib.
+JC69 finite-sites expectations E(pi), E(s)/a1(n), E(s*)/a1(n) from Tajima (1996) Genetics 143:1457-1465.
+theta = 4*N*v per site; n = sampled gene copies; s* is eta (minimum mutations per site).
+run as a script to check against Tajima 1996 Table 1.
 """
 
 from __future__ import annotations

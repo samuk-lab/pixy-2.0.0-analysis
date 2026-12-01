@@ -1,0 +1,5 @@
+arm	species	population	n_samples	mean_dp	min_mean_dp	max_mean_dp	median_dp	min_frac_ge	mean_frac_ge	mean_n_sites
+anopheles	Anopheles gambiae	BFS	8	29.76275	23.937	36.18	29	0.9959	0.9973125	36658184.25
+anopheles	Anopheles gambiae	KES	8	28.2375	18	38.889	29	0.9835	0.994375	36640124.625
+arenosa	Arabidopsis arenosa	SPI	8	12.397124999999999	10.626	15.08	11.5	0.9585	0.9769125	8883057.125
+arenosa	Arabidopsis arenosa	TRE	8	19.55	14.912	28.736	17.5	0.8453	0.9513375	8841686.625

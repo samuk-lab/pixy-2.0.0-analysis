@@ -1,45 +1,7 @@
 #!/usr/bin/env Rscript
-# dxy + Hudson FST multiallelic sweep across theta. mirrors 08_multiallelic_frac.R
-# for the 2-pop arms dxy_{dip,tet,hex,oct}_2pop_theta{005,010,025,050,100}.
-# -> dxy_fst_theta_summary.tsv, one row per (arm, ploidy, theta_nominal, stat,
-#    estimator) for stat in {dxy, fst_hudson}.
-#
-# theoretical expectations:
-#
-# dxy (full JC69 with ancestral polymorphism; vcfsim doubles the ancestral pop to
-# 2*Ne, hence the (8/3)*theta_nom denominator coefficient not (4/3)*theta_nom):
-#     E[dxy] = (3/4) * (1 - exp(-8*mu*T/3) / (1 + (8/3) * theta_nom))
-#
-# Hudson FST (Bhatia 2013 ratio-of-averages, what pixy computes) has TWO estimands:
-# the biallelic and multiallelic estimators target different ones. which applies
-# depends on the estimator (see the per-estimator join in load_arm); attaching the
-# wrong one is how the original mislabelling bug arose.
-#
-# 1. infinite-sites (Slatkin 1991) -> target for the BIALLELIC estimator. ratio of
-#    coalescent times, ancestral pop Ne_anc = alpha * Ne:
-#     tau   = T / (2 * Ne)
-#     T_W   = 2 * Ne * (1 + (alpha - 1) * exp(-tau))
-#     T_B   = 2 * Ne * (tau + alpha)
-#     E[FST] = 1 - T_W / T_B = (tau + (alpha-1)(1 - exp(-tau))) / (tau + alpha)
-#    vcfsim doubles the ancestral pop, so alpha = 2. the naive 1 - exp(-T/(2*Ne))
-#    is alpha = 0 and over-predicts FST by ~6% absolute.
-#    theta-free, and the biallelic estimator tracks it within 0.2% -- because the
-#    biallelic filter conditions away visible homoplasy, not because mutation is
-#    absent. the filter is imperfect: back/parallel mutation keeps some sites
-#    biallelic, so the estimator sags -0.2 to -0.4% at theta = 0.1 (significant at
-#    n = 2000, growing with ploidy).
-#
-# 2. finite-sites (Jukes & Cantor 1969) -> target for the MULTIALLELIC estimator,
-#    which measures observed dissimilarity and saturates. both terms (3/4)(1 - L(beta)),
-#    L = Laplace transform of the pairwise coalescence time:
-#     E[FST]_finite = 1 - E[pi_w] / E[dxy]
-#    only mildly theta-dependent (-1.6% at theta = 0.1); the saturation largely
-#    cancels between numerator and denominator. derivation + 4 checks:
-#    analysis/finite_sites_fst_derivation.md. validated at n = 2000 within one
-#    bootstrap SE at every theta x ploidy.
-#
-# theoretical_dxy needs no split -- already finite-sites, and dxy has one estimand.
-# also writes figs/11_dxy_fst_theta.pdf as a sanity-check plot.
+# dxy + hudson FST bias across theta for the 2-pop dxy_*_theta* arms
+# -> dxy_fst_theta_summary.tsv (one row per arm, ploidy, theta, stat, estimator) + figs/11_dxy_fst_theta.pdf
+# derivation of the finite-sites FST expectation: finite_sites_fst_derivation.md
 
 suppressPackageStartupMessages({
     library(tidyverse)
@@ -50,10 +12,7 @@ dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
 
 sim_params <- read_tsv("../config/sim_params.tsv", show_col_types = FALSE)
 
-# the theta sweep ran at 2n/4n/6n/8n, but the multiallelic analysis (Figure 4)
-# reports 2n and 8n only (decision 2026-07-15). the 4n/6n arms are simulated and
-# aggregated, just not carried here. Figure 3's ploidy x missingness grid is a
-# different arm set and still uses all four ploidies.
+# Figure 4 reports 2n and 8n only
 FIG4_PLOIDIES <- c("diploid", "octoploid")
 
 theta_arms <- sim_params |>
@@ -77,7 +36,8 @@ theta_arms <- sim_params |>
                                         (1 + (8/3) * theta_nom)),
         fst_tau          = split_time / (2 * Ne),
         fst_alpha        = 2,
-        # infinite-sites (Slatkin 1991) -> BIALLELIC estimator
+# alpha = Ne_anc/Ne = 2: vcfsim doubles the ancestral pop (hence 8/3 in E[dxy])
+# infinite-sites (Slatkin 1991) -> BIALLELIC estimator
         theoretical_fst_infinite = (fst_tau + (fst_alpha - 1) *
                                       (1 - exp(-fst_tau))) /
                                    (fst_tau + fst_alpha),
@@ -108,7 +68,6 @@ load_arm <- function(arm_row) {
 
     out <- list()
 
-    # dxy: per-window values, mean()'d later
     if (length(dxy_cols) > 0) {
         out$dxy <- df |>
             select(replicate, all_of(dxy_cols)) |>
@@ -124,13 +83,7 @@ load_arm <- function(arm_row) {
             )
     }
 
-    # fst: pool ΣN/ΣD within each replicate, not mean-of-windows.
-    # pixy's per-window avg_hudson_fst is itself ΣN_sites/ΣD_sites within the
-    # window (unbiased); averaging per-window FSTs across windows is Jensen-biased
-    # downward. --fst_components gives hudson_fst_num/den, so per-rep pooled FST is
-    # the exact ratio-of-sums pooled_r = Σ_w num_w / Σ_w den_w. carrying
-    # num_total/den_total per rep lets the summary further pool across reps for a
-    # Jensen-unbiased grand mean: Σ_r Σ_w num / Σ_r Σ_w den.
+# fst: ratio of sums within each rep (mean of window FSTs is Jensen-biased)
     pool_fst <- function(estimator_suffix) {
         num_col <- paste0("fst_hudson_num_", estimator_suffix)
         den_col <- paste0("fst_hudson_den_", estimator_suffix)
@@ -156,10 +109,7 @@ load_arm <- function(arm_row) {
         pool_fst("new_multi_fstbi")
     )
 
-    # expectation is PER ESTIMATOR, not per arm -- the two target different
-    # estimands (see header). new_multi_fstbi reads multiallelic sites in but
-    # filters FST back to biallelic, so it targets the coalescent estimand like
-    # new does; reproduces the pre-2026-07 new_multi column exactly (n = 2000).
+# expectation per estimator: new_multi -> finite-sites; new, new_multi_fstbi -> infinite-sites
     if (nrow(fst_pooled) > 0) {
         out$fst <- fst_pooled |>
             mutate(
@@ -182,14 +132,11 @@ all <- bind_rows(lapply(seq_len(nrow(theta_arms)),
                         function(i) load_arm(theta_arms[i, ])))
 
 if (nrow(all) == 0) {
-    cat("No Phase G ext aggregated TSVs found yet. Run the dxy_*_theta arms first.\n")
+    cat("No aggregated theta-arm TSVs found yet. Run the dxy_*_theta arms first.\n")
     quit(status = 0)
 }
 
-# dxy summary: mean of per-window values across all reps.
-# fst summary: per-rep value is the pooled ratio-of-sums within a rep; the central
-# estimate further pools across reps via Σ num_total / Σ den_total (Jensen-unbiased
-# grand mean). per-rep value still feeds q025/q975 for the rep-to-rep CI.
+# fst mean = grand ratio of sums across reps; quantiles from per-rep values
 mean_dxy <- all |>
     filter(stat == "dxy") |>
     group_by(arm, ploidy, theta_nominal, stat, estimator) |>

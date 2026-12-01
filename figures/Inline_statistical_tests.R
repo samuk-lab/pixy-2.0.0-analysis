@@ -1,25 +1,22 @@
 #!/usr/bin/env Rscript
-# inline stats behind the statistical claims in the manuscript Results
-# reads the figures' aggregated TSVs, writes figs/inline_stats.md verbatim into Results
-#   Rscript Inline_statistical_tests.R
-# unit of replication = sim replicate (empirical arms = genomic window); per-window
-# rows averaged to one value per replicate to avoid pseudoreplication
-# expectations:
-#   E[pi]     = theta_nom / (1 + (4/3) theta_nom)
-#   E[dxy]    = (3/4) (1 - exp(-8 mu T / 3) / (1 + (8/3) theta_nom))
-#   E[thetaW] = theta_nom = 4 Ne mu
-#   E[FST]    = structured coalescent, alpha = 2  (= 0.237)
+# inline stats for the Results; reads the figures' aggregated TSVs, writes figs/inline_stats.md
+# unit = sim replicate (empirical: genomic window); windows averaged per replicate
 
 suppressPackageStartupMessages({
     library(tidyverse)
 })
 
-AGG <- "../analyses/polyploid_multiallele/data/aggregated"
-ANL <- "../analyses/polyploid_multiallele/analysis"
-BENCH <- "../analyses/benchmark_multicore/data/results/all_cells_long.tsv"
-EMP <- "../analyses/empirical-tests/data/aggregated"
+script_dir <- tryCatch(
+  dirname(rstudioapi::getActiveDocumentContext()$path),
+  error = function(e) getwd()
+)
+here <- function(...) file.path(script_dir, ...)
+AGG <- here("..", "analyses", "polyploid_multiallele", "data", "aggregated")
+ANL <- here("..", "analyses", "polyploid_multiallele", "analysis")
+BENCH <- here("..", "analyses", "benchmark_multicore", "data", "results", "all_cells_long.tsv")
+EMP <- here("..", "analyses", "empirical-tests", "data", "aggregated")
 
-# Manuscript simulation parameters (config/sim_params.tsv baseline arms).
+# simulation parameters (config/sim_params.tsv baseline arms)
 Ne <- 1720600
 mu <- 5.49e-9
 theta_nom <- 4 * Ne * mu                       # 0.0378
@@ -31,9 +28,7 @@ E_fst <- 0.23695960499175686                   # structured coalescent, alpha = 
 ploidy_files <- c(dip = "dip", tet = "tet", hex = "hex", oct = "oct")
 ploidy_n     <- c(dip = 2, tet = 4, hex = 6, oct = 8)
 
-# theta-sweep sections (4, 5, 9 = Figure 4) report 2n/8n only (decision 2026-07-15);
-# 4n/6n theta arms exist but aren't analysed there. ploidy x missingness sections
-# (1, 1b, 2, 2b, 2c = Figure 3) keep all four ploidies. don't collapse the two vectors
+# theta sweep (sections 4, 5, 9) uses 2n/8n only; ploidy x missingness keeps all four
 theta_ploidy_files <- ploidy_files[c("dip", "oct")]
 theta_ploidy_n     <- ploidy_n[c("dip", "oct")]
 
@@ -44,7 +39,7 @@ read_arm <- function(name) {
     if (!file.exists(f)) return(NULL)
     suppressWarnings(read_tsv(f, show_col_types = FALSE, progress = FALSE))
 }
-# mean +/- 95% CI of a vector (t-based), returned as a one-row tibble
+# mean +/- 95% t CI, one-row tibble
 ci <- function(x) {
     x <- x[is.finite(x)]
     n <- length(x); m <- mean(x); se <- sd(x) / sqrt(n)
@@ -59,7 +54,7 @@ emit(" statistical claim in the manuscript Results._\n")
 emit("Replicate-level tests unless noted. CI = 95%%.\n")
 
 ##########
-# 1. ploidy grid: pi and dxy indistinguishable across 2n/4n/6n/8n
+# 1. ploidy grid: pi and dxy
 ##########
 emit("\n## 1. Ploidy grid — pi and dxy across 2n/4n/6n/8n\n")
 ploidy_grid <- function(prefix, suffix, valcols, Etheory, label) {
@@ -101,12 +96,9 @@ ploidy_grid("pi_",  "_1pop", c("pi_new", "pi_new_multi"),   E_pi,  "pi")
 ploidy_grid("dxy_", "_2pop", c("dxy_new", "dxy_new_multi"), E_dxy, "dxy")
 
 ##########
-# 1b. no regression: new pixy (2.x) reproduces old pixy (0.95.x) on diploid pi/dxy
+# 1b. old vs new pixy, diploid pi/dxy
 ##########
-# pi/dxy are integer ratios (count_diffs / count_comparisons), so old and new give
-# bit-identical doubles on identical biallelic all-sites input; only difference is
-# old serialising ~17 sig digits vs new's ~15, a <=1-ULP re-parse. verified 2026-07-02
-# on one VCF (counts 11856/898440). pooled per-window to expose the tightest residual
+# integer ratios, so old/new differ by <=1 ULP (serialisation only); pooled per window
 emit("\n\n## 1b. No regression vs old pixy (diploid pi & dxy)\n")
 regression_check <- function(arm, newcol, oldcol, label) {
     d <- read_arm(arm)
@@ -122,14 +114,14 @@ regression_check <- function(arm, newcol, oldcol, label) {
 }
 regression_check("pi_dip_1pop",  "pi_new",     "pi_old",     "pi, 1-pop diploid")
 regression_check("dxy_dip_2pop", "dxy_new",    "dxy_old",    "dxy, 2-pop diploid")
-regression_check("dxy_dip_2pop", "fst_wc_new", "fst_wc_old", "WC-FST, 2-pop diploid (MAF-0 rerun; float math, not an integer ratio)")
+regression_check("dxy_dip_2pop", "fst_wc_new", "fst_wc_old", "WC-FST, 2-pop diploid (float math, not an integer ratio)")
 emit("\n\nFor pi and dxy, agreement is at serialization round-trip precision")
 emit(" (~1e-16): both statistics are integer ratios, so old pixy 0.95.x and new")
 emit(" pixy 2.x produce bit-identical doubles on identical biallelic all-sites")
 emit(" input. This is exact reproduction, not a nonzero residual.\n")
 
 ##########
-# 2. Tajima's D centered near zero at every ploidy x missingness cell
+# 2. tajima's d across ploidy x missingness
 ##########
 emit("\n\n## 2. Tajima's D = 0 across ploidy x missingness\n")
 miss_suffix <- c("0" = "_1pop_tw", "10" = "_1pop_miss10", "25" = "_1pop_miss25",
@@ -157,11 +149,9 @@ if (nrow(dcells)) {
 }
 
 ##########
-# 2b. Watterson's theta recovers its finite-sites expectation
+# 2b. watterson's theta
 ##########
-# compared to finite-sites JC69 (E(s)/a_n biallelic, E(s*)/a_n multi), not nominal
-# 4Nmu, as pi/dxy compare to E[pi] = 0.0360 not 0.0378. reads the summary from
-# analysis/07_thetaw_tajimaD.R
+# vs finite-sites JC69 expectation, not nominal 4Nmu (summary from analysis/07_thetaw_tajimaD.R)
 emit("\n\n## 2b. Watterson's theta vs finite-sites JC69 expectation\n")
 tw_sum <- tryCatch(read_tsv(file.path(ANL, "thetaw_tajimaD_summary.tsv"),
                             show_col_types = FALSE, progress = FALSE),
@@ -188,19 +178,9 @@ if (!is.null(tw_sum) && "theoretical" %in% names(tw_sum)) {
 }
 
 ##########
-# 2c. Figure 3: estimator bias vs theory across the ploidy x missingness grid
+# 2c. figure 3: bias vs expectation
 ##########
-# reported as a simulation study (Morris, White & Crowther 2019), not a
-# significance test. quantity of interest is the bias:
-#   bias = mean(estimate) - E,   MCSE = SD(estimate)/sqrt(n_sim)
-# MCSE shrinks like 1/sqrt(n_sim), so a t-test of "mean == E" mostly measures
-# replicate count, not estimator quality. judge accuracy by relative-bias
-# magnitude, report MCSE for context.
-# Tajima's D special: its "theory" is a neutral simulation
-# (analysis/calibrate_neutral_tajimaD.py) with its own MCSE, added in quadrature;
-# E ~ 0 so bias is absolute. other four references are exact closed forms (ref MCSE = 0).
-# combined ANOVA (below) asks the separate question of whether deviation depends
-# on ploidy or missingness
+# bias = mean - E, MCSE = SD/sqrt(n_sim); tajima's d reference MCSE adds in quadrature
 emit("\n\n## 2c. Figure 3 - estimator bias vs theory (Monte Carlo SE)\n")
 fig3_stats <- c("pi", "dxy", "fst_hudson", "thetaw", "tajimaD")
 fig3_lab   <- c(pi = "pi", dxy = "dxy", fst_hudson = "Hudson FST",
@@ -225,11 +205,7 @@ per_rep <- tryCatch(
 if (is.null(theo) || is.null(per_rep)) {
     emit("\n_(missing per_rep_*.tsv or *_summary.tsv; run analysis/03 & 07 first)_\n")
 } else {
-    # FST is scored against the flat infinite-sites E[FST] = 0.237, so it must use the
-    # BIALLELIC estimator ('new') -- the estimator whose estimand IS that value. The other
-    # four statistics use the multiallelic-aware estimator ('new_multi'). Before the
-    # 2026-07 FST fix, new_multi FST equalled biallelic (the FST path ignored
-    # --include_multiallelic_snps); that is no longer true, so select FST explicitly.
+    # fst uses the biallelic estimator (estimand = flat 0.237); others new_multi
     fig3 <- per_rep |>
         filter(stat %in% fig3_stats,
                (stat == "fst_hudson" & estimator == "new") |
@@ -237,16 +213,13 @@ if (is.null(theo) || is.null(per_rep)) {
         left_join(theo, by = c("stat", "ploidy", "miss_pct", "estimator")) |>
         mutate(resid = value - theoretical) |>
         filter(is.finite(resid))
-    # Reference Monte Carlo SE. Only Tajima's D has a simulated reference (with
-    # its own se_D); the other four references are exact closed forms (ref se = 0).
+    # only tajima's d has a simulated reference with its own SE
     ref_se <- tryCatch(
         read_tsv(file.path(ANL, "neutral_tajimaD_reference.tsv"),
                  show_col_types = FALSE, progress = FALSE) |>
             transmute(stat = "tajimaD", ploidy, miss_pct, ref_se = se_D),
         error = function(e) NULL)
 
-    # Per-cell bias and its Monte Carlo SE. bias = mean(estimate) - E; the sim-side
-    # MCSE is SD/sqrt(n_sim); for Tajima's D the reference MCSE adds in quadrature.
     cells <- fig3 |>
         group_by(stat, ploidy, miss_pct) |>
         summarise(mean = mean(value), sd = sd(value), n = dplyr::n(),
@@ -264,8 +237,7 @@ if (is.null(theo) || is.null(per_rep)) {
     emit(" whose estimand is that value -- filtering to biallelic sites removes visible")
     emit(" homoplasy, so it recovers the coalescent ratio. The multiallelic-aware FST instead")
     emit(" tracks the finite-sites E[FST](theta) (~0.2356 at this theta) and must NOT be")
-    emit(" scored against 0.237. (Before the 2026-07 FST fix new_multi FST equalled biallelic;")
-    emit(" that is no longer true, hence the explicit selection.)")
+    emit(" scored against 0.237.")
     emit(" bias = mean(estimate)")
     emit(" - E, pooled over the whole grid; MCSE = SD/sqrt(n_sim) is the Monte Carlo")
     emit(" precision of that bias (Morris, White & Crowther 2019), NOT a threshold the")
@@ -282,9 +254,7 @@ if (is.null(theo) || is.null(per_rep)) {
         Emean  <- mean(d$theoretical)
         bias   <- mean(d$value) - Emean
         mcse   <- sqrt((sd(d$value) / sqrt(nrow(d)))^2 + mean(cd$ref_se)^2)
-        # Tajima's D's expectation is ~0, so bias/E is ill-defined; use the same
-        # +1 shift as the combined ANOVA (shift estimate and E by +1 -> the ratio
-        # denominator is 1 + E), putting D on the same percentage scale as the rest.
+        # E_D ~ 0, so +1 shift as in the combined ANOVA
         relb   <- if (near_zero_E) 100 * bias / (1 + Emean) else 100 * bias / abs(Emean)
         max_abs <- max(abs(cd$bias)); max_rel <- max(abs(cd$rel_bias))
         relcol <- if (near_zero_E) sprintf("%+.3f%% (+1 shift)", relb)
@@ -309,11 +279,8 @@ if (is.null(theo) || is.null(per_rep)) {
              drow$bias, drow$relb, drow$max_abs)
     emit("\n- MCSE (~1e-5 for pi/dxy/theta_W, ~1e-4 for FST) is the simulation's precision on the bias at this replicate count, not an accuracy bar; the biases above are the reportable quantities.\n")
 
-    # single combined ANOVA: relative deviation ~ statistic x ploidy x missingness
-    # (all fixed effects) over all five stats. relative deviation 100 * (est - E) / E
-    # puts them on one scale; Tajima's D has E ~ 0 so a raw ratio blows up, apply a
-    # +1 shift to both estimate and E (E_D ~ -0.03 -> ~0.97) before the ratio.
-    # partitions deviation-from-theory by statistic, ploidy, missingness, interactions
+    # combined ANOVA: relative deviation ~ statistic x ploidy x missingness
+    # tajima's d: +1 shift to estimate and E before the ratio
     shift <- c(pi = 0, dxy = 0, fst_hudson = 0, thetaw = 0, tajimaD = 1)
     fig3_rel <- fig3 |>
         mutate(sft = shift[stat],
@@ -363,7 +330,7 @@ if (is.null(theo) || is.null(per_rep)) {
 }
 
 ##########
-# 3. missingness x tool interaction on pi (pixy flat, vcftools collapses)
+# 3. missingness x tool on pi
 ##########
 emit("\n\n## 3. Missingness x tool interaction on pi (diploid)\n")
 miss3 <- map_dfr(c("10", "25", "50", "75"), function(m) {
@@ -395,7 +362,7 @@ if (nrow(miss3)) {
 }
 
 ##########
-# 4. multiallelic bias grows with theta; aware estimator near-flat
+# 4. multiallelic bias vs theta
 ##########
 emit("\n\n## 4. Multiallelic bias vs theta sweep\n")
 theta_codes <- c("005" = 0.005, "010" = 0.01, "025" = 0.025, "050" = 0.05, "100" = 0.1)
@@ -431,12 +398,9 @@ if (nrow(sweep)) {
 }
 
 ##########
-# 5. Hudson FST tracks its estimator-specific expectation
+# 5. hudson fst vs own expectation
 ##########
-# two expectations, one per estimator: biallelic targets infinite-sites (coalescent)
-# E[FST] = 0.237, flat in theta; multi targets finite-sites E[FST](theta), down ~1.6%
-# by theta = 0.1. comparing multi against the flat 0.237 (as before 2026-07-15) fakes
-# a 1.6% "bias". `theoretical` in the summary is already per-estimator; use it
+# `theoretical` is per estimator: biallelic = flat 0.237, multi = finite-sites E(theta)
 emit("\n\n## 5. Hudson FST vs its estimator-specific E[FST]\n")
 fst_sum <- tryCatch(read_tsv(file.path(ANL, "dxy_fst_theta_summary.tsv"),
                              show_col_types = FALSE, progress = FALSE),
@@ -464,10 +428,7 @@ if (!is.null(fst_sum)) {
         emit(" the across-replicate 95%% interval contains E[FST] in %d / %d cells.\n",
              sum(x$contains_E), nrow(x))
     }
-    # cross-estimand contrasts (the "inverted" framing quoted in Results/Discussion):
-    # biallelic estimator judged against the FINITE-sites E, and multiallelic-aware judged
-    # against the flat INFINITE-sites E = 0.237. finite E per cell = the new_multi
-    # `theoretical`; infinite E = E_fst.
+    # cross-estimand contrasts: biallelic vs finite-sites E, multi vs E_fst
     fin <- fst |> filter(estimator == "new_multi") |>
         select(ploidy, theta_nominal, E_finite = theoretical)
     cross <- fst |>
@@ -490,12 +451,10 @@ if (!is.null(fst_sum)) {
         emit("\n| %s | %.3f | %+.2f%% | %+.2f%% |", cross$ploidy[i], cross$theta_nominal[i],
              cross$bi_vs_finite[i], cross$multi_vs_inf[i])
     emit("\n")
-    # quote the theta = 0.1 contrast from the data, not hard-coded
     hi <- fst |> filter(theta_nominal == max(theta_nominal))
     hi_bi <- hi |> filter(estimator == "new")
     hi_mu <- hi |> filter(estimator == "new_multi")
-    # bootstrap SEs below are from analysis/validate_fst_rerun.py, specific to the
-    # 2n/8n cells here (script covers all four ploidies; 4n/6n not carried in)
+    # bootstrap SEs from analysis/validate_fst_rerun.py (2n/8n cells)
     emit("\nThe biallelic estimator's residual is the expected one: the filter removes")
     emit(" *visible* homoplasy but back/parallel mutation keeps a site biallelic, so it")
     emit(" sags at high theta -- and significantly so at theta = %.3f (%.2f%% to %.2f%%",
@@ -511,7 +470,7 @@ if (!is.null(fst_sum)) {
 }
 
 ##########
-# 6. multicore scaling power-law exponent
+# 6. multicore scaling
 ##########
 emit("\n\n## 6. Multicore scaling exponent\n")
 bench <- tryCatch(read_tsv(BENCH, show_col_types = FALSE, progress = FALSE),
@@ -542,8 +501,6 @@ if (!is.null(bench)) {
     }
     emit("\n")
 
-    # median speedup vs 1 core at each core count -- the 2/4/8/16-core intermediate
-    # points quoted in Results (e.g. "1.0x at two cores, 2.8x at four, 5.8x at eight").
     emit("\nMedian speedup vs 1 core at each core count (Figure 2A):\n")
     emit("\n| statistic | 2 cores | 4 cores | 8 cores | 16 cores |")
     emit("\n|---|---|---|---|---|")
@@ -554,9 +511,7 @@ if (!is.null(bench)) {
     }
     emit("\n")
 
-    # speedup vs the legacy release (the version benchmarked at a single core count).
-    # these are the ratios plotted in Figure 2A and quoted in Results; ratio of
-    # medians, matching Figure_2_Performance.R
+    # speedup vs legacy release: ratio of medians, as in Figure_2_Performance.R
     oldv <- setdiff(unique(bench$pixy_version[bench$status == "OK"]), multiv[1])
     if (length(oldv)) {
         oldmed <- bench |> filter(status == "OK", pixy_version == oldv[1]) |>
@@ -578,10 +533,10 @@ if (!is.null(bench)) {
 }
 
 ##########
-# 6b. peak memory (Figure 2B): per-worker vs whole process-tree RSS, new vs legacy
+# 6b. peak memory
 ##########
 emit("\n\n## 6b. Peak memory (Figure 2B)\n")
-MEM <- "../analyses/benchmark_multicore/data/results"
+MEM <- here("..", "analyses", "benchmark_multicore", "data", "results")
 mem_files <- list.files(MEM, pattern = "^pixy_mem_.*_10Mb.*\\.tsv$", full.names = TRUE)
 mem_files <- mem_files[!grepl("\\.lock$", mem_files)]
 if (length(mem_files)) {
@@ -618,7 +573,7 @@ if (length(mem_files)) {
 }
 
 ##########
-# 7 & 8. empirical: paired uplift + bias vs multiallelic density
+# 7 & 8. empirical uplift
 ##########
 emit("\n\n## 7-8. Empirical biallelic vs multiallelic-aware\n")
 empirical <- function(file, arm) {
@@ -633,15 +588,10 @@ empirical <- function(file, arm) {
         mu_ <- d[[paste0("avg_pi_", p, "_multi")]]
         ok <- is.finite(bi) & is.finite(mu_) & bi > 0
         t <- t.test(mu_[ok], bi[ok], paired = TRUE)
-        upl <- mu_[ok] - bi[ok]              # absolute uplift; correlated with % multiallelic
-        rel <- (mu_[ok] - bi[ok]) / bi[ok]   # relative uplift (reported per-window % increase)
+        upl <- mu_[ok] - bi[ok]              # absolute uplift
+        rel <- (mu_[ok] - bi[ok]) / bi[ok]   # relative uplift
         cu <- ci(rel)
-        # multiallelic percentage = multiallelic SNP sites (bcftools -m3 -v snps; see
-        # analyses/empirical-tests/count_multi.sbatch) as a percent of comparable sites
-        # (no_sites_<pop>, the pi denominator). raw count tracks the uplift only weakly
-        # (rho ~ 0.6) because pi is a ratio: a few multiallelic sites in a heavily-filtered,
-        # low-denominator window move the estimate a lot. the percentage -- the same
-        # quantity coloured in Figure 5 -- is the tight predictor (rho ~ 0.9).
+        # % multiallelic = multiallelic SNP sites / no_sites_<pop> (pi denominator), as in figure 5
         dens <- NULL
         nsites <- d[[paste0("no_sites_", p, "_multi")]]
         mfile <- file.path(EMP, sub("\\.joined\\.tsv$", ".multi_per_window.tsv", file))
@@ -664,19 +614,15 @@ empirical <- function(file, arm) {
         }
     }
 
-    # dxy: same paired per-window uplift as pi, one value per arm (not per pop)
+    # dxy: one value per arm
     bi <- d$dxy_biallelic; mu_ <- d$dxy_multi
     ok <- is.finite(bi) & is.finite(mu_) & bi > 0
     rel <- (mu_[ok] - bi[ok]) / bi[ok]
     emit("\n- dxy: relative uplift = %s (SD %.1f%%, n = %d)",
          pct(mean(rel)), 100 * sd(rel), length(rel))
 
-    # FST: report agreement, not uplift. FST is a ratio that sits near zero in many
-    # windows, so a relative uplift is unstable and uninformative; and the signed mean
-    # cancels (it ran ~68x below the mean absolute difference in the diploid arm), so
-    # "effectively identical" can be an artifact of sign cancellation rather than
-    # agreement. mean |difference| is the honest summary. R^2 here is the same quantity
-    # printed in the Figure 5 FST panels, so text and figure cannot drift apart.
+    # fst: agreement, not uplift (near-zero ratios; signed mean cancels)
+    # R^2 matches the figure 5 fst panels
     bi <- d$fst_biallelic; mu_ <- d$fst_multi
     ok <- is.finite(bi) & is.finite(mu_)
     x <- bi[ok]; y <- mu_[ok]; dif <- y - x
@@ -685,9 +631,7 @@ empirical <- function(file, arm) {
          length(x), mean(dif), sd(dif), mean(abs(dif)), max(abs(dif)), r, r^2,
          100 * mean(abs(dif) < 1e-12))
 
-    # multiallelic SNPs the FST path gains in multi mode -- the mechanism behind the
-    # diploid/tetraploid split above (pixy < 2.2.3 re-filtered FST to biallelic, so
-    # this was 0 by construction; see RERUN_HANDOFF.md)
+    # extra multiallelic SNPs in the fst path (0 before pixy 2.2.3)
     if (all(c("n_snps_fst_biallelic", "n_snps_fst_multi") %in% names(d))) {
         extra <- d$n_snps_fst_multi - d$n_snps_fst_biallelic
         extra <- extra[is.finite(extra)]
@@ -699,13 +643,9 @@ empirical("anopheles.joined.tsv", "Anopheles gambiae (2n, chr 3R)")
 empirical("arenosa.joined.tsv", "Arabidopsis arenosa (4n, LR999451.1)")
 
 ##########
-# 9. Figure 4: biallelic-only breaks down as theta (and multiallelic density) rises,
-#    multiallelic-aware stays on its finite-sites expectation
+# 9. figure 4: theta sweep
 ##########
-# pi/dxy averaged over windows per replicate; E[stat](theta) read from the figure's
-# summaries to match the plotted dashed line (E depends on theta only). Hudson FST is
-# a ratio of sums, taken from the ratio-correct summary not averaged per-window ratios.
-# figure plots 2n/8n; theta trend and its ploidy dependence reported over the full sweep
+# E(theta) from the figure summaries; fst as ratio of sums, not mean of window ratios
 emit("\n\n## 9. Figure 4 - biallelic breakdown vs multiallelic-aware (theta sweep)\n")
 theta_codes4 <- c("005" = 0.005, "010" = 0.01, "025" = 0.025, "050" = 0.05, "100" = 0.1)
 pi_sum4   <- tryCatch(read_tsv(file.path(ANL, "multiallelic_frac_summary.tsv"),
@@ -718,11 +658,8 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
     Emap <- function(tb) setNames(tb$theoretical, sprintf("%.3f", tb$theta_nominal))
     E_pi_v  <- Emap(distinct(pi_sum4, theta_nominal, theoretical))
     E_dxy_v <- Emap(distinct(filter(dxyf_sum4, stat == "dxy"), theta_nominal, theoretical))
-    # FST summary carries two expectations (infinite-sites biallelic, finite-sites
-    # multi). here both estimators judged against the same finite-sites E, matching
-    # pi/dxy and Figure 4; that common target is what makes the comparison meaningful.
-    # section 5 runs the complementary test (each vs its own target).
-    # theoretical_fst_finite depends only on theta, so one value per theta
+    # both fst estimators vs the finite-sites E here (section 5: each vs its own)
+    # finite E depends only on theta
     E_fst_v <- Emap(distinct(filter(dxyf_sum4, stat == "fst_hudson",
                                     estimator == "new_multi"),
                              theta_nominal, theoretical))
@@ -772,9 +709,7 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
     report_sweep(pi_sw,  "pi")
     report_sweep(dxy_sw, "dxy")
 
-    # factorial ANOVA of the biallelic deficit: does relative deviation depend on
-    # statistic (pi vs dxy), ploidy, theta? theta/ploidy as factors (5 and 4 levels),
-    # balanced at 2,000 reps/cell. Figure-4 analogue of the Figure-3 combined ANOVA
+    # factorial ANOVA of biallelic deviation ~ statistic x ploidy x theta (factors)
     if (nrow(pi_sw) && nrow(dxy_sw)) {
         fig4_bi <- bind_rows(
             pi_sw  |> transmute(statistic = "pi",  ploidy, theta, rel_dev = rbi),
@@ -800,9 +735,7 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
         emit("\n| residual | %d | | | %.1f%% |\n", at4[["Df"]][ri], 100 * at4[["Sum Sq"]][ri] / ss4)
     }
 
-    # same ANOVA on the multiallelic-aware estimator: claim is its deviation shows
-    # no relationship with theta, ploidy, or statistic. same model and N as the
-    # biallelic ANOVA, so F differences reflect effect size not power
+    # same ANOVA, multiallelic-aware estimator
     if (nrow(pi_sw) && nrow(dxy_sw)) {
         fig4_mu <- bind_rows(
             pi_sw  |> transmute(statistic = "pi",  ploidy, theta, rel_dev = rmu),
@@ -834,10 +767,7 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
              100 * at4m[["Sum Sq"]][rim] / ss4m)
     }
 
-    # Hudson FST is a ratio of within/between diversity, so the exclusion that costs
-    # pi/dxy double-digit percentages at high theta costs FST ~0.3% (numerator and
-    # denominator move alike and cancel). each estimator vs its own `theoretical`
-    # (biallelic -> infinite-sites, multi -> finite-sites). see section 5
+    # hudson fst: each estimator vs its own `theoretical` (see section 5)
     fstf <- dxyf_sum4 |>
         filter(stat == "fst_hudson", estimator %in% c("new", "new_multi")) |>
         mutate(contains_E = q025 <= theoretical & q975 >= theoretical)
@@ -854,16 +784,8 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
     }
     emit("\n")
 
-    # Hudson FST factorial ANOVA: is deviation from each estimator's own E[FST]
-    # related to estimator, theta, ploidy? two real FST estimators now: before the
-    # 2026-07 fix pixy's FST path re-filtered to biallelic regardless of
-    # --include_multiallelic_snps, so both columns held the biallelic estimand; as of
-    # 02d6d91 `new_multi` is a real multiallelic FST across every allele column.
-    # rel_dev vs the finite-sites E for both estimators (matching pi/dxy and Figure 4),
-    # so the estimator term means "cost of discarding multiallelic sites". section 5
-    # runs each vs its own target. per-replicate FST = pooled ratio-of-sums
-    # (sum num / sum den over the rep's windows); averaging per-window ratios is
-    # Jensen-biased downward
+    # fst ANOVA: rel_dev vs finite-sites E for both estimators
+    # per-replicate fst = ratio of sums (mean of window ratios is Jensen-biased)
     fst_rep <- map_dfr(names(theta_ploidy_files), function(k) {
         map_dfr(names(theta_codes4), function(tc) {
             d <- read_arm(paste0("dxy_", theta_ploidy_files[k], "_2pop_theta", tc))
@@ -883,8 +805,7 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
         })
     })
     if (nrow(fst_rep)) {
-        # one expectation per theta (finite-sites) for both estimators, matching
-        # sweep_rel() and Figure 4. see the note at E_fst_v
+        # finite-sites E per theta for both estimators, as in sweep_rel()
         fst_rep <- fst_rep |>
             mutate(theoretical = unname(E_fst_v[sprintf("%.3f", theta)]))
         # a missing lookup would silently NA every row and empty the model
@@ -947,6 +868,6 @@ if (is.null(pi_sum4) || is.null(dxyf_sum4)) {
 ##########
 # write out
 ##########
-dir.create("figs", showWarnings = FALSE)
-writeLines(out, "figs/inline_stats.md")
+dir.create(here("figs"), showWarnings = FALSE)
+writeLines(out, here("figs", "inline_stats.md"))
 cat("Wrote figs/inline_stats.md\n")

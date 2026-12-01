@@ -1,15 +1,13 @@
 #!/usr/bin/env bash
-# run pixy 2.2.3 on each 10 Mb vcf for one stat at one core count
-# STAT, N_CORES, RUN_TAG passed via --export. one seed per array task
-# window 25 kb = chunk 25 kb: 10 Mb / 25 kb = 400 chunks -> 25 chunks/core at
-# 16 cores, near-linear scaling. prior benchmark used 100 kb (6 chunks/core), capping speedup
+# run pixy 2.2.3 on each 10 Mb vcf for one stat at one core count; one seed per task; appends to data/results/.
+# STAT, N_CORES, RUN_TAG via --export; window = chunk = 25 kb (400 chunks, 25 per core at 16 cores)
 # env: new_pixy (envs/pixy_new.yml)
 #SBATCH --job-name=pixy_new
 #SBATCH --output=logs/pixy_new_%x_%A_%a.out
 #SBATCH --error=logs/pixy_new_%x_%A_%a.err
 #SBATCH --ntasks=1
 #SBATCH --mem=8G
-# overridden per-arm by 03_submit_pixy_new_all.sh; re-tune from seff
+# overridden per-arm by 03_submit_pixy_new_all.sh
 #SBATCH --partition=intel
 #SBATCH --time=0-00:30:00
 #SBATCH --array=1-100%25

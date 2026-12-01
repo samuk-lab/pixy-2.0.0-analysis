@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# regenerate the neutral tajima D reference: run the 4 ploidies of
-# calibrate_neutral_tajimaD.py in parallel, merge partials into
-# neutral_tajimaD_reference.tsv. serial mode (no arg) gives an identical file.
-#
-# env:
-#   PYTHON      python with msprime + scikit-allel + pixy importable
-#               (default python3; set PYTHONPATH to the pixy checkout if needed)
-#   N_WINDOWS   windows per ploidy (default 80000; ~5e-4 MCSE on the floor)
-#
-# run from analyses/polyploid_multiallele/analysis/ ; then re-run
-# 07_thetaw_tajimaD.R and figures/Inline_statistical_tests.R
+# run calibrate_neutral_tajimaD.py for ploidies 2/4/6/8 in parallel -> neutral_tajimaD_reference.tsv
+# env: PYTHON (msprime + scikit-allel + pixy importable), N_WINDOWS per ploidy (default 80000)
+# run from analysis/; then re-run 07_thetaw_tajimaD.R and figures/Inline_statistical_tests.R
 set -euo pipefail
 
 PYTHON="${PYTHON:-python3}"
@@ -32,7 +24,7 @@ if [[ "$fail" -ne 0 ]]; then
     exit 1
 fi
 
-# merge partials (header once, then data rows in ploidy order)
+# header once, then rows in ploidy order
 head -1 neutral_tajimaD_reference.p2.tsv > neutral_tajimaD_reference.tsv
 for p in 2 4 6 8; do
     tail -n +2 "neutral_tajimaD_reference.p${p}.tsv" >> neutral_tajimaD_reference.tsv

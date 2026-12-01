@@ -1,20 +1,13 @@
 # Finite-sites expectation for Hudson's FST under the two-population split model
 
-**Date:** 2026-07-14
 **Purpose:** supply the θ-dependent expectation that the *multiallelic* Hudson FST should
 be compared against in Figure 4. The existing `theoretical_fst` in
 `11_dxy_fst_theta_sweep.R` is the infinite-sites (coalescent) value and is the correct
 target for the *biallelic* estimator only.
 
-**Status:** derived, and validated against four independent checks (§5) — check 4 now
-against the full n = 2000 rerun rather than a single smoke-test replicate. Supersedes the
-approximate `g(D) = D/(1 + 4D/3)` treatment in `HANDOFF_fst_multiallelic_2026-07-14.md`,
-which predicted a −19% effect at θ = 0.1. The correct value is −1.6%.
-
-**Update 2026-07-15.** §5.4 has been restated: its original ratio test passes at n = 1
-and fails at n = 2000 for a reason that has nothing to do with this derivation, which the
-rerun confirms. If you are here to check whether the finite-sites expectation holds, read
-§5.4.1 — it does, within noise, at every θ × ploidy. Do not resurrect the ratio test.
+**Status:** derived, and validated against four independent checks (§5), the last against
+the full n = 2000 simulation set. An approximate treatment, `g(D) = D/(1 + 4D/3)`, predicts
+a −19% effect at θ = 0.1; the correct value is −1.6% (§4).
 
 ---
 
@@ -42,9 +35,7 @@ Note `theta` is defined with the *per-population* `Ne`, matching the sweep's
 
 ## 2. The master equation
 
-> **Prior art — read this before claiming novelty (added 2026-07-15).** An earlier version of
-> this document presented the Laplace-transform step below as "the whole trick", which
-> implied it was new here. It is not. Deriving F_ST from the distribution of pairwise
+> **Relation to earlier work.** Deriving F_ST from the distribution of pairwise
 > coalescence times, and finding that it depends on the mutation rate, is the standard
 > framework:
 >
@@ -64,19 +55,11 @@ Note `theta` is defined with the *per-population* `Ne`, matching the sweep's
 >   mutations are negligible", with "no universal relationship" otherwise. That is the
 >   two-estimand result of this document, stated qualitatively.
 >
-> What is actually ours is the instance, not the method: the closed form for a clean
+> What is derived here is the instance, not the method: the closed form for a clean
 > two-population split (no migration) with a doubled ancestral population, under Jukes–Cantor
 > (a k = 4 allele model) rather than infinite-alleles or stepwise mutation, evaluated for
-> Hudson's ratio-of-averages estimator. Its value is that it turns de Jong et al.'s
-> qualitative condition into the specific number Figure 4 is judged against (−1.6% at
-> θ = 0.1). Frame it that way in the manuscript — "following Rousset (1996) and
-> Wilkinson-Herbots (1998)" — not as a new derivation.
->
-> Searched 2026-07-15 (PubMed, Consensus, web). Island and stepping-stone models are covered
-> thoroughly by the above; a closed form for the *no-migration split model under JC69*
-> specifically was not found, but absence of a hit is weak evidence — this is a 50-year-old
-> literature and much of it is in books (e.g. Wakeley's *Coalescent Theory*) that these
-> searches do not index. Do not assert novelty in print without a librarian-grade check.
+> Hudson's ratio-of-averages estimator. It turns de Jong et al.'s qualitative condition into
+> the specific number Figure 4 is judged against (−1.6% at θ = 0.1).
 
 Everything below follows from one observation.
 
@@ -188,25 +171,24 @@ ratio-of-averages estimator targets (Hudson, Slatkin & Maddison 1992; Bhatia et 
   0.100       0.23696          0.23309        -1.63%
 ```
 
-The finite-sites effect on FST is small — 1.6% at θ = 0.1, not the ~19% the handoff's
-approximation predicted. The intuition: finite-sites saturation compresses `pi_w` and `dxy`
+The finite-sites effect on FST is small — 1.6% at θ = 0.1, not the ~19% the `g(D)`
+approximation predicts. The intuition: finite-sites saturation compresses `pi_w` and `dxy`
 *in nearly the same proportion*, and FST is their ratio, so most of the effect cancels.
 Only the residual asymmetry survives, because `dxy` (with its longer expected path) sits
 further up the saturation curve than `pi_w` and so is compressed slightly more.
 
-Why the handoff's approximation failed: `g(D) = D/(1 + 4D/3)` is the correct saturation map
+Why the `g(D)` approximation fails: `g(D) = D/(1 + 4D/3)` is the correct saturation map
 for a **single panmictic population**, where `T_c` is exponential (it is exactly §5.1
 below). Applying it to `dxy` assumes `T_c` is exponential there too — but between
 populations `T_c` is *shifted* by the deterministic split time `T`, and a shifted
-exponential saturates far less than a plain one. The tell was already in the handoff: its
-own dxy came out 2.7% off the script's value. The derivation above reproduces the script's
-dxy exactly.
+exponential saturates far less than a plain one. Applied to dxy, the approximation comes
+out 2.7% off the exact value, which the derivation above reproduces.
 
 ---
 
 ## 5. Validation
 
-All four checks pass (`verify_all.py`; reproduced in §7).
+All four checks pass.
 
 ### 5.1 The panmictic limit reproduces Tajima (1996)
 
@@ -248,20 +230,20 @@ times, which is the form the script already uses.
 
 ### 5.4 It predicts the observed multiallelic FST
 
-**Restated 2026-07-15, after the n = 2000 rerun landed. The original form of this check was
-a ratio test; it does not survive at n = 2000, and it should not. It is superseded by the
-two separate comparisons below, which pass. Do not reinstate the ratio test.**
+A ratio test of this prediction passes on a single replicate but fails at n = 2000, for a
+reason unrelated to the derivation (below). The two separate comparisons that follow are
+the correct check, and both pass.
 
-#### What the check originally said, and why it was the wrong test
+#### Why a ratio test is the wrong check
 
-The first version compared, at θ = 0.100 on the n = 1 smoke test:
+On a single replicate (n = 1) at θ = 0.100, the ratio test gives
 
 ```
 predicted  E[FST]_finite / E[FST]_infinite = 0.983689
 observed   multiallelic  / biallelic       = 0.983429   |diff| = 0.00026
 ```
 
-and read the 0.026-pp agreement as confirmation. The stated reasoning — that a ratio
+which agrees to 0.026 percentage points and looks like confirmation. The reasoning — that a ratio
 cancels genealogy noise, because both estimators see the same tree — is true. The error is
 in the *denominator*: comparing `multi/bi` against `E_fin/E_inf` silently assumes
 `bi = E_inf` **exactly**. It does not. The biallelic estimator sags below the infinite-sites
@@ -308,11 +290,11 @@ n = 2000, on the stronger evidence the ratio test was only pretending to give.
 | hexaploid | -0.000947 ± 0.000110 | -8.6 |
 | octoploid | -0.000837 ± 0.000107 | -7.8 |
 
-This is the residual homoplasy the handoff already anticipated (-0.16% at θ = 0.1), now
-measured with error bars and significant. Biallelic filtering removes only *visible*
+This is the expected residual homoplasy (about −0.16% at θ = 0.1), here measured with
+error bars and significant. Biallelic filtering removes only *visible*
 homoplasy; back and parallel mutation keep a site biallelic and survive the filter.
 
-**New, and worth following up:** the sag grows with ploidy (diploid -0.00039 → hexaploid
+The sag grows with ploidy (diploid -0.00039 → hexaploid
 -0.00095). More sampled chromosomes make more multi-hit sites *visible*, so more are
 filtered out and the surviving biallelic set is more strongly conditioned. The biallelic
 filter's effectiveness is therefore sample-size dependent, not only mutation-model
@@ -324,46 +306,44 @@ contingent on both, and this sweep can already see one of the two.
 Each estimator is unbiased for its own estimand, to different precision. The multiallelic
 estimator sits on E[FST]_finite within noise everywhere. The biallelic estimator sits on
 E[FST]_infinite to within 0.2–0.4%, with a significant sag at high θ. Both statements are
-now reported in `figures/figs/inline_stats.md` §5.
+reported in `figures/figs/inline_stats.md` §5.
 
 Every number in §5.4 is reproduced by **`analysis/validate_fst_rerun.py`** (run it from
-`analysis/`). It does not implement the ratio test, on purpose.
+`analysis/`). It does not implement the ratio test.
 
 ---
 
-## 6. What this means for the paper
+## 6. Use in the analysis
 
 1. **Carry both expectations — in the analysis.** Biallelic → infinite-sites (flat 0.237);
    multiallelic → finite-sites (§4). Judging multiallelic FST against the flat 0.237 would
    make a correct estimator look biased. `dxy_fst_theta_summary.tsv` and the inline stats
    do exactly this: each estimator is tested against its own target.
 
-   Figure 4 deliberately does not (decided 2026-07-15). Its FST row plots the single
+   Figure 4 does not. Its FST row plots the single
    finite-sites curve, because the π and dxy rows already define "truth" as the
    finite-sites observed quantity — the π reference is E[π] = 0.088 at θ = 0.1, not θ
    itself — and `E[FST]_finite = 1 - E[pi_w]/E[dxy]` is built from those same two
    expectations. One line per panel, consistent across rows.
 
-   Note the symmetry of the trap, and state the consequence in the caption: judging
+   Note the symmetry: judging
    multiallelic FST against the flat 0.237 makes a correct estimator look biased, and
    judging **biallelic** FST against the finite-sites curve does the same thing in
    reverse — it reads as ~1.6% high at θ = 0.1 because it is recovering the *coalescent*
    FST, not because it is broken. No single reference line flatters both. The choice is
    which estimand the figure is about; Figure 4's answer is the one its other two rows
    already assume.
-2. **The multiallelic FST is only mildly θ-dependent** (−1.6% at θ = 0.1). This is a
-   *better* story than the handoff assumed: the two estimands do not diverge dramatically,
+2. **The multiallelic FST is only mildly θ-dependent** (−1.6% at θ = 0.1): the two
+   estimands do not diverge dramatically,
    and the headline asymmetry stands — the same site exclusion that costs π and dxy
    double-digit percentages costs FST ~1%, because FST is a ratio and the saturation
    largely cancels.
-3. **The cancellation is quantified here, but do not claim nobody had derived it.** An
-   earlier draft of this document said exactly that, and it is wrong — see the prior-art
-   note in §2. That F_ST depends on the mutation rate, and that the dependence runs through
-   within-population diversity, is established (Rousset 1996; Charlesworth 1998;
-   Wilkinson-Herbots 1998), and de Jong et al. (2024) states the coalescent-versus-observed
-   distinction for this exact estimator. What §3 adds is the closed form for *our* model, so
-   the sweep has a reference line. Claim that, not priority.
-4. **Scope honestly.** This is a JC69 result. Under ts/tv bias or rate heterogeneity the
+3. **Relation to earlier work.** That F_ST depends on the mutation rate, and that the
+   dependence runs through within-population diversity, is established (Rousset 1996;
+   Charlesworth 1998; Wilkinson-Herbots 1998), and de Jong et al. (2024) state the
+   coalescent-versus-observed distinction for this estimator. §3 adds the closed form
+   for this model, which gives the simulations a reference line.
+4. **Scope.** This is a JC69 result. Under ts/tv bias or rate heterogeneity the
    master equation still holds but `L(beta)` changes. Tajima (1996) also gives the
    gamma-rate-variation case, and reports that with small shape parameter the effect on
    E[π] is *substantial* — which is a concrete reason to expect the open non-JC69 question
@@ -373,7 +353,7 @@ Every number in §5.4 is reproduced by **`analysis/validate_fst_rerun.py`** (run
 
 ## 7. R implementation
 
-To drop into `11_dxy_fst_theta_sweep.R`, replacing the single `theoretical_fst` column:
+As implemented in `11_dxy_fst_theta_sweep.R`:
 
 ```r
 # Infinite-sites (coalescent) FST — Slatkin (1991); the correct target for the
@@ -411,9 +391,7 @@ Note `theoretical_dxy` needs no change — §3.1 confirms it is already correct.
 ## 8. References
 
 Bibliographic metadata below was verified against PubMed records; DOIs link to the
-originals. Rousset (1996), Wilkinson-Herbots (1998), Charlesworth (1998) and de Jong et al.
-(2024) were added 2026-07-15 after a prior-art search — see the note in §2. Their absence
-from the first version of this list is what let it overstate the derivation's novelty.
+originals.
 
 - **Jukes, T.H. & Cantor, C.R. (1969).** Evolution of protein molecules. In: Munro, H.N.
   (ed.) *Mammalian Protein Metabolism*, Vol. III, pp. 21–132. Academic Press, New York.

@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# wipe every product of a previous benchmark run so the next one starts clean.
-# the per-cell summaries are appended to under flock with a header-if-absent
-# guard, so rerunning on top of them silently doubles every cell -- this must be
-# run before resubmitting, not after.
-#
-# simulated VCFs are KEPT (they are expensive and vcfsim is deterministic per
-# seed), except the two affected by the seed-collision bug fixed in
-# 01_simulate_vcfs.sbatch. 01 skips seeds whose .vcf.gz + .tbi already exist, so
-# deleting them here is what makes them regenerate.
-#
-# dry run by default; pass --yes to actually delete.
+# wipe a previous benchmark run (results, pixy output, logs) before resubmitting; summaries are appended, so stale ones double every cell.
+# keeps simulated vcfs except the collided seeds, which 01 then regenerates.
+# usage: 00b_reset_previous_run.sh [--yes]   (dry run without --yes)
 
 set -euo pipefail
 
@@ -51,8 +43,7 @@ if [[ -d "${VCF_DIR}" ]]; then
     rm_path "${VCF_DIR}/dm_sim_vcf_seed_${seed}.vcf.gz"
     rm_path "${VCF_DIR}/dm_sim_vcf_seed_${seed}.vcf.gz.tbi"
   done
-  # unrenamed intermediates from tasks that died mid-simulation, and the
-  # per-task work tree; both are regenerable and neither should be reused
+  # intermediates from tasks that died mid-simulation
   rm_path "${VCF_DIR}/_work"
   while IFS= read -r stray; do
     rm_path "${stray}"

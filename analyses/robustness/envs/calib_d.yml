@@ -1,0 +1,25 @@
+name: robustness_calib_d
+# for 01b_calibrate_corner_tajimaD.py only.
+#
+# The Tajima's D reference needs msprime (to simulate the finite-sites null), plus
+# scikit-allel and pixy (eta_tajima.py imports pixy.calc._harmonic_sum and
+# calc_tajima_d_stdev). No existing env carries all three:
+#   empirical_tests_pixy   allel + pixy 2.2.3, no msprime  <- do not touch, Figure 5 ran on it
+#   likelihood_validation  allel + msprime, no pixy
+#   vcfsim / vcfsim_v2     msprime, no allel
+# so this one is built fresh rather than adding msprime to the pinned pixy env.
+#
+# pixy is pinned to 2.2.3, the version every other analysis in this module runs, so
+# the D floor is computed with the same calc_tajima_d_stdev as the arms it scores.
+channels:
+  - conda-forge
+  - bioconda
+channel_priority: strict
+dependencies:
+  - python=3.11
+  - pixy=2.2.3
+  - msprime>=1.3
+  - scikit-allel
+  # scikit-allel pulls a dask that breaks on numpy 2; same pin as
+  # ../polyploid_multiallele/envs/pixy.yml
+  - dask>=2024.1.0

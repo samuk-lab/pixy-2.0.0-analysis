@@ -8,7 +8,6 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
-# re-tune from seff after first run
 #SBATCH --partition=intel
 #SBATCH --time=0-08:00:00
 #SBATCH --array=1-100%25
@@ -59,10 +58,7 @@ fi
 start_time=$(date +%s)
 echo "[$(date)] Starting seed=${seed} on ${HOSTNAME}"
 
-# each task simulates in its own directory so it cannot see another task's
-# intermediates. previously every task ran in OUT_DIR and normalised with
-# `ls "${prefix}"*.vcf | head -n1`; seed 11's glob matched seed 1's unrenamed
-# intermediate and seed 11 was bgzipped from seed 1's simulation.
+# per-task work dir: in a shared dir seed 11's glob matched seed 1's intermediate
 work_dir="${OUT_DIR}/_work/seed_${seed}"
 rm -rf "${work_dir}"
 mkdir -p "${work_dir}"
@@ -85,8 +81,7 @@ then
   exit 1
 fi
 
-# vcfsim appends the seed to --output_file (vcfsim/__main__.py:107), so the name
-# is deterministic; match it exactly rather than globbing
+# vcfsim appends the seed to --output_file
 generated="${prefix}${seed}.vcf"
 if [[ ! -f "${generated}" ]]; then
   echo "Seed ${seed}: expected ${generated}, found: $(ls -1 ./*.vcf 2>/dev/null | tr '\n' ' ')" >&2

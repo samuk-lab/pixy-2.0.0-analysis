@@ -6,7 +6,6 @@ suppressPackageStartupMessages({
   library(readr)
   library(ggplot2)
   library(patchwork)
-  library(scales)
 })
 
 script_dir <- tryCatch(
@@ -70,8 +69,7 @@ subject_counts_other <- subject_counts |>
   mutate(subject_area = fct_reorder(subject_area, n_citing_papers),
          subject_area = fct_relevel(subject_area, "Other"))
 
-# label placement: bars >=35% of the longest get white text inside the bar end,
-# narrower ones dark text just past it. drops the y-axis entirely
+# labels inside bars >=35% of the longest, else just past the end
 xmax <- max(subject_counts_other$n_citing_papers)
 subject_counts_other <- subject_counts_other |>
   mutate(

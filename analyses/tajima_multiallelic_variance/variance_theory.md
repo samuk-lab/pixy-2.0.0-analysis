@@ -1,13 +1,5 @@
 # Finite-sites Tajima's D: mutation counting and the variance term
 
-_Rewritten 2026-07-15. The previous version of this file (git history) argued that the
-mutation-count substitution — which it called "Route A" — **was not a fix**, and
-recommended a simulation-calibrated variance ("Route B") instead. **That conclusion was
-wrong, and it was wrong because of a bug.** It is retracted here; see §6 for the full
-retraction and why the error was not detectable from the document itself. The shipped
-pixy branch `multiallelic-mutation-count-theta-d` implements the mutation-count
-estimator, i.e. exactly what the old §4 argued against._
-
 ## 1. Tajima's D and its variance
 
 Tajima's *D* contrasts two estimators of θ = 4Nₑμ — nucleotide diversity π (mean
@@ -72,12 +64,12 @@ shared msprime JC69 matrices. Both numerator arms are independently validated.
 
 **The variance term is fine — measured, not assumed.** See §5.
 
-## 5. The variance term, measured at true polyploidy (`variance_validate.py`, 2026-07-15)
+## 5. The variance term, measured at true polyploidy (`variance_validate.py`)
 
 The `e₂·M(M−1)` term treats two mutations sharing one site as two independent units. That
-is a real approximation and it was, until now, the one component never externally checked.
-`variance_validate.py` checks it by driving msprime straight to a `GenotypeArray` (no VCF,
-so the reader bug of §6 cannot apply), at r = 0 — the only regime where Tajima's variance
+is a real approximation and the one component not otherwise checked.
+`variance_validate.py` checks it by driving msprime straight to a `GenotypeArray` (no VCF
+reader involved), at r = 0 — the only regime where Tajima's variance
 is derived and sd(D) = 1 is the correct target — with an **infinite-sites arm as a positive
 control**, where η ≡ S and the substitution is a literal no-op.
 
@@ -142,49 +134,9 @@ external reference: it is what D does when there is no homoplasy to correct for.
 **Verdict: the variance term is not a barrier to shipping.** The README's "open question"
 is closed. What remains true is that *absolute* D values are not calibrated test
 statistics — but that was true before this change and is true of every implementation; see
-§7.
+§6.
 
-## 6. Retraction: why the old §4 said the opposite
-
-The previous version of this file concluded the substitution "is not a fix," on three
-grounds. All three fail:
-
-**Old §4(a) — "a monotone downshift, not a centering correction."** This was the load-bearing
-empirical claim, and it is an **artifact of a bug**. Its evidence was `results/run.log`
-(2026-06-26 21:06), produced by `analyze.py`, which called
-`allel.read_vcf(path, fields=["calldata/GT"])` **without `numbers=`**. That defaults to
-diploid and silently truncates every polyploid genotype to its first 2 alleles. Every
-"polyploid" cell in that run was diploid. With no polyploidy there is almost no
-multiallelism, so η ≈ S and the substitution *can only* nudge D slightly negative — which
-the document then read as "a downshift with nothing to fix." The tell is visible in the
-log itself: `D_old` at r=μ was −0.016 / −0.003 / −0.008 / −0.003 across 2n–8n — **flat, no
-ploidy trend** — where the correct re-sim (`eta_validate.py`, fixed reader) gives +0.069 /
-+0.132 / +0.157 / +0.180. *The signal the substitution exists to correct was absent from
-the data used to reject it.* This file was written at 21:39, 33 minutes after that log;
-the reader bug was found the next morning.
-
-**Old §4(b) — "Watterson under finite sites estimates a composite parameter"
-(Roychoudhury & Wakeley 2010).** True, and unchanged. But it is an argument about the
-*magnitude* of θ_W, not against mutation counting: it predicts exactly the ~4% shortfall
-below 4Nₑμ that we measure and that Tajima 1996's E(s\*) predicts analytically. A known,
-quantified, flat-in-ploidy floor with a closed form is not a defect. It is also not
-avoidable — no exact sampling formula exists for general finite-allele models (Bhaskar,
-Kamm & Song 2012).
-
-**Old §4(c) — "recombination invalidates the analytic variance regardless."** True, and
-unchanged — but it indicts stock pixy and every other Tajima's D equally, so it is not an
-argument against this change. The specific number it leaned on (sd ≈ 0.85 at r=0) is now
-shown by §5(a) to be baseline behaviour, not a symptom.
-
-**The methodological lesson.** The bug was invisible from inside the analysis: every cell
-ran, every number was plausible, and the conclusion was self-consistent. What exposed it
-was a *cross-check against a different measurement of the same quantity* — the re-sim's
-ploidy trend in `D_old`, which the truncated run could not reproduce. Two guards now
-exist: `variance_validate.py` never writes a VCF (the reader cannot enter the loop), and
-it carries an infinite-sites arm whose invariant (`D_old == D_new` exactly, since η ≡ S)
-fails loudly if the harness or the estimator is wrong.
-
-## 7. What is still NOT claimed
+## 6. What is still NOT claimed
 
 The mutation-count estimator is an **estimator** fix, not a **test** fix. Under finite
 sites and recombination, an absolute D value is not a calibrated statistic:
@@ -196,8 +148,7 @@ sites and recombination, an absolute D value is not a calibrated statistic:
 So D is sound for **comparison across windows or groups computed the same way**, which is
 what pixy is for and what Figures 2–3 do. It is not a p-value. A calibrated finite-sites
 neutrality test needs a simulated null matched on θ̂, ploidy, missingness and *per-window
-recombination* (the old "Route B"), and the parked work in this folder found no ρ-free
-shortcut: block-studentised self-norm is anti-conservative and blows up at r=0; a
+recombination*, and no ρ-free shortcut was found: block-studentised self-norm is anti-conservative and blows up at r=0; a
 genome-wide MAD z-score over-calls cold spots (FPR to 0.65) and goes blind in hot ones.
 That remains a separate research problem.
 

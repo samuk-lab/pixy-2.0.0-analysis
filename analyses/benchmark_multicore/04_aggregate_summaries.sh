@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# concat every per-cell summary tsv in data/results/ into one long df
-# adds pixy_version, statistic, n_cores; de-dupes by (version,stat,cores,seed)
-# keeping last row (drops retry rows)
-# writes data/results/all_cells_long.tsv
+# concat every per-cell summary tsv in data/results/ into data/results/all_cells_long.tsv
+# adds pixy_version, statistic, n_cores; keeps the last row per (version,stat,cores,seed)
 
 set -euo pipefail
 
@@ -56,11 +54,10 @@ emit_rows() {
 for f in "${files[@]}"; do
   base=$(basename "${f}" .tsv)
   case "${base}" in
-    # 0.95.01 single core (cores col already "0.95.01" in tsv)
+    # cores col already "0.95.01" in tsv
     pixy_old_pi_10Mb)  emit_rows "${f}" "0.95.01" pi  "0.95.01" ;;
     pixy_old_dxy_10Mb) emit_rows "${f}" "0.95.01" dxy "0.95.01" ;;
     pixy_old_fst_10Mb) emit_rows "${f}" "0.95.01" fst "0.95.01" ;;
-    # 2.2.3 any core count
     pixy_new_pi_10Mb_cores_*)  c="${base##*_}"; emit_rows "${f}" "2.2.3" pi  "${c}" ;;
     pixy_new_dxy_10Mb_cores_*) c="${base##*_}"; emit_rows "${f}" "2.2.3" dxy "${c}" ;;
     pixy_new_fst_10Mb_cores_*) c="${base##*_}"; emit_rows "${f}" "2.2.3" fst "${c}" ;;

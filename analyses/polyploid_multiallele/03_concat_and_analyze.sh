@@ -8,24 +8,14 @@
 #SBATCH -p batch
 #SBATCH --output=logs/%x.%j.out
 
-# final concat step. discovers arms from config/sim_params.tsv (or env var ARMS,
-# space-separated, set by 01_run_all.sh). per arm:
-#   1. read the per-task header task 1 emitted to data/${ARM}.part_0001.tsv.header
-#   2. concat every data/${ARM}.part_NNNN.tsv into data/aggregated/${ARM}.tsv,
-#      header prepended
-#   3. report row counts
-#
-#   sbatch 03_concat_and_analyze.sh                   # all arms in sim_params.tsv
-#   ARMS="pi_tet_1pop_miss25" sbatch 03_concat_and_analyze.sh
-#
-# or invoked from 01_run_all.sh, which sets ARMS to the wave it submitted and
-# adds --dependency=afterok on the array jobs.
+# per arm: concat data/${ARM}.part_NNNN.tsv under the task-1 .header -> data/aggregated/${ARM}.tsv
+# arms from env ARMS (set by 01_run_all.sh) or config/sim_params.tsv
+# usage: [ARMS="arm1 arm2"] sbatch 03_concat_and_analyze.sh
 
 set -euo pipefail
 
 PARAMS_TSV="${PARAMS_TSV:-config/sim_params.tsv}"
 
-# if ARMS unset, discover from sim_params.tsv, skipping legacy rows
 if [[ -z "${ARMS:-}" ]]; then
     ARMS=$(awk -F'\t' '
         NR==1 {

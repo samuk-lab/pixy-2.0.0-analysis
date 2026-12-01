@@ -7,28 +7,12 @@
 #SBATCH -p batch
 #SBATCH --output=logs/%x.%A_%a.out
 
-# unified per-vcf, per-replicate pipeline. reads one arm row from
-# config/sim_params.tsv, then for each replicate in this task's seed chunk:
-#   1. simulate a vcf (single-chrom or per-chromosome mixed-ploidy)
-#   2. bgzip + tabix
-#   3. run pixy 2.0 (new + new_multi), all declared stats in one call
-#   4. run pixy 0.95.01 if comparators has old_pixy (pi/dxy only; old pixy has
-#      no fst-alone, watterson_theta, or tajima_d)
-#   5. run vcftools if comparators has vcftools (windowed pi for 1-pop,
-#      windowed Weir FST for 2-pop)
-#   6. aggregate across variants into one row per window, appended to
-#      data/${ARM_NAME}.part_NNNN.tsv
-#   7. delete the vcf, index, per-rep work dir, and zarr scratch
-#
-# no vcfs survive past their statistics (cluster disk); re-runs reproduce the
-# vcf from (arm, seed).
-#
-# submitted by 01_run_all.sh (defaults N_ARRAY_TASKS=100, CONCURRENT=50);
-# manual submission can override.
+# one array task of one arm: per replicate, simulate a vcf and run pixy new/new_multi, old pixy, vcftools
+# reads arm ARM_NAME from config/sim_params.tsv -> data/${ARM_NAME}.part_NNNN.tsv; vcfs deleted after use
+# submitted by 01_run_all.sh (sbatch --array --export=ARM_NAME=...,N_ARRAY_TASKS=...)
 
 set -euo pipefail
 
-# required env vars
 ARM_NAME="${ARM_NAME:?ARM_NAME must be set via sbatch --export=ARM_NAME=...}"
 N_ARRAY_TASKS="${N_ARRAY_TASKS:-100}"
 PARAMS_TSV="${PARAMS_TSV:-config/sim_params.tsv}"
@@ -57,7 +41,6 @@ done < <(awk -F'\t' -v arm="$ARM_NAME" '
     END { if (!found) { print "ERROR: arm \""arm"\" not found in '"$PARAMS_TSV"'" > "/dev/stderr"; exit 2 } }
 ' "$PARAMS_TSV")
 
-# bind locals from the arm row
 STATS="${ARM[stats]}"
 N_POPULATIONS="${ARM[n_populations]}"
 SAMPLE_SIZE="${ARM[sample_size]}"
@@ -74,10 +57,7 @@ SEED_START_BASE="${ARM[seed_start]}"
 SPLIT_TIME="${ARM[split_time]}"
 FST_TYPE="${ARM[fst_type]}"
 COMPARATORS="${ARM[comparators]}"
-# recombination_rate added 2026-06-23; defaults to 0 for older config files
-# that lack it (single-tree-per-rep). set to mu (r/mu = 1) for all non-legacy
-# missingness-sweep, baseline, and theta-sweep arms; legacy 10k-rep "do not
-# rerun" rows and pi-only theta-sweep arms stay at 0.
+# recombination_rate absent in older configs -> 0 (single tree per rep)
 RECOMBINATION_RATE="${ARM[recombination_rate]:-0}"
 
 ##########
@@ -114,7 +94,6 @@ if (( N_POPULATIONS == 1 )); then
     done
 else
     if [[ "$SAMPLE_SPLIT" == "NA" || -z "$SAMPLE_SPLIT" ]]; then
-        # default even split
         n_pop1=$(( SAMPLE_SIZE / 2 ))
         n_pop2=$(( SAMPLE_SIZE - n_pop1 ))
     else
@@ -138,8 +117,6 @@ fi
 ##########
 
 VARIANTS=(new new_multi)
-# old pixy does pi / dxy only; stat-filtering happens downstream when we pick
-# which old-pixy outputs to invoke. here we just decide whether to invoke it.
 RUN_OLD_PIXY=0
 RUN_VCFTOOLS=0
 case ",${COMPARATORS}," in *,old_pixy,*) RUN_OLD_PIXY=1 ;; esac
@@ -149,11 +126,8 @@ echo "[$(date '+%F %T')] task ${TASK_ID}: stats=${STATS} variants=new,new_multi 
 ##########
 # translate stat names to pixy cli
 ##########
-# config/sim_params.tsv uses short names; pixy uses long ones.
-#   thetaw   -> watterson_theta
-#   tajimaD  -> tajima_d
+# config short names -> pixy long names
 PIXY_STATS=$(echo "$STATS" | sed 's/thetaw/watterson_theta/g; s/tajimaD/tajima_d/g')
-# stats list with fst stripped, for the no-fst-type sub-call below
 PIXY_STATS_NO_FST=$(echo "$PIXY_STATS" | sed 's/,fst//g; s/fst,//g; s/^fst$//')
 PIXY_STATS_HAS_FST=0
 case ",${STATS}," in *,fst,*) PIXY_STATS_HAS_FST=1 ;; esac
@@ -168,11 +142,8 @@ if (( PIXY_STATS_HAS_FST )); then
     fi
 fi
 
-# new_multi_fstbi: a third, fst-only variant that reads multiallelic sites in but
-# excludes them from fst (--include_multiallelic_snps --fst_biallelic). this is the
-# estimand the pre-2026-07 new_multi fst column held, when the fst path re-filtered
-# to biallelic regardless of the flag. its pi/dxy would duplicate new_multi, so it
-# emits none. only meaningful for hudson: WC is biallelic-only anyway (flag is a no-op).
+# new_multi_fstbi: fst-only, multiallelic sites read in but excluded from fst (--fst_biallelic)
+# hudson only; the flag is a no-op for wc
 RUN_FST_BIALLELIC=0
 if (( PIXY_STATS_HAS_FST )); then
     for flav in "${FST_FLAVOURS[@]}"; do
@@ -183,17 +154,14 @@ fi
 ##########
 # header emission
 ##########
-# per-arm header is the same across tasks; only task 1 emits it (to
-# ${TASK_RESULTS}.header), which 03_concat_and_analyze.sh prepends to the partials.
+# only task 1 writes ${TASK_RESULTS}.header; 03_concat_and_analyze.sh prepends it
 
-# build the column-spec list once, reused per replicate.
-# format: LABEL:FILE:KIND:VALUE_COL_CANDIDATES; FILE substituted per replicate.
+# spec format: LABEL:FILE:KIND:VALUE_COL_CANDIDATES
 build_column_specs() {
     local seed="$1"
     local rep_work="$2"
     local specs=()
 
-    # pixy new / new_multi non-fst stats
     add_pixy_nofst() {
         local variant="$1"   # new or new_multi
         local subdir="$2"    # full directory
@@ -228,12 +196,8 @@ build_column_specs() {
         done
     }
 
-    # pixy fst.
-    # one fst flavour -> folded into the main pixy call (all 5 stats), output in
-    # the main pixy_<variant> dir. two flavours -> one extra call per flavour in
-    # its own ${base}_fst_<flav> subdir (two-call path).
-    # for hudson, also capture per-window num/den so the analysis side can pool
-    # ΣN/ΣD across windows (ratio-of-sums) not Jensen-biased mean-of-window-fsts.
+# one flavour: fst in the main pixy_<variant> dir; two: one call each in ${base}_fst_<flav>
+# hudson: keep per-window num/den to pool as ratio of sums
     add_pixy_fst() {
         local variant="$1"
         local subdir_base="$2"   # ${rep_work}/pixy_${variant}
@@ -261,8 +225,6 @@ build_column_specs() {
         fi
     }
 
-    # the fst-only new_multi_fstbi variant. always one pixy call (hudson), output
-    # directly in its own dir; the single/two-flavour subdir split does not apply.
     add_pixy_fst_biallelic() {
         local file="${rep_work}/pixy_new_multi_fstbi/rep${seed}_fst.txt"
         specs+=("fst_hudson_new_multi_fstbi:${file}:pixy:avg_hudson_fst")
@@ -277,7 +239,6 @@ build_column_specs() {
     (( RUN_FST_BIALLELIC )) && add_pixy_fst_biallelic
 
     if (( RUN_OLD_PIXY )); then
-        # old pixy 0.95 emits pi / dxy / wc-fst (col avg_wc_fst)
         case "$STATS" in
             *pi*)
                 specs+=("pi_old:${rep_work}/pixy_old/rep${seed}_pi.txt:pixy:avg_pi")
@@ -314,15 +275,13 @@ build_column_specs() {
 ##########
 # activate pixy env (once)
 ##########
-# set +u around activation: conda's compiler activate.d scripts (binutils/gcc/gxx)
-# read toolchain vars without defaults, tripping set -u. harmless on the cluster
-# (no compiler envs); needed for local runs where pixy pulls them in.
+# set +u: conda compiler activate.d scripts read unset vars
 set +u
 eval "$(conda shell.bash hook)"
 conda activate pixy
 set -u
 
-# emit header from task 1, using an arbitrary seed (header doesn't depend on seed)
+# header doesn't depend on seed
 if (( TASK_ID == 1 )); then
     HEADER_SPECS=$(build_column_specs "1" "${TASK_WORK}/rep_1")
     HEADER_ARGS=()
@@ -342,10 +301,8 @@ run_one_replicate() {
     local rep_work="${TASK_WORK}/rep_${seed}"
     mkdir -p "$rep_work"
 
-    # simulate
     local vcf_path="${rep_work}/myvcf${seed}.vcf"
     if [[ "$PLOIDY_CHR2" == "NA" ]]; then
-        # single-chromosome
         local sim_args=(
             --chromosome 1
             --replicates 1
@@ -394,7 +351,6 @@ run_one_replicate() {
             # vcfsim writes ${prefix}${seed}.vcf
             chrom_vcfs+=("${prefix}${seed}.vcf")
         done
-        # bgzip + tabix each, then concat
         for v in "${chrom_vcfs[@]}"; do
             conda run -n vcftools bgzip -f "$v"
             conda run -n vcftools tabix -f "${v}.gz"
@@ -410,7 +366,6 @@ run_one_replicate() {
         rm -f "${chrom_vcfs[1]}.gz" "${chrom_vcfs[1]}.gz.tbi"
     fi
 
-    # compress + index
     if [[ -f "$vcf_path" ]]; then
         bgzip -f "$vcf_path"
     fi
@@ -421,11 +376,7 @@ run_one_replicate() {
     fi
     tabix -f "$vcf_gz"
 
-    # pixy 2.0: new (biallelic) and new_multi (--include_multiallelic_snps).
-    # one pixy call covers all 5 stats (pi, dxy, fst, watterson_theta, tajima_d)
-    # when the arm requests at most one fst flavour. pixy accepts one --fst_type
-    # per call; if both wc and hudson are requested (no current arm does, but the
-    # code stays generic) split: one call for non-fst stats + one per fst flavour.
+# pixy takes one --fst_type per call: one flavour -> single call, two -> split per flavour
     run_pixy_new() {
         local variant="$1"   # "new" or "new_multi"
         local out_base="${rep_work}/pixy_${variant}"
@@ -479,8 +430,6 @@ run_one_replicate() {
         fi
     }
 
-    # hudson fst over multiallelic-read-in but biallelic-filtered sites. always a
-    # single fst-only call, so unlike run_pixy_new it needs no flavour-count split.
     run_pixy_fst_biallelic() {
         local out_base="${rep_work}/pixy_new_multi_fstbi"
         mkdir -p "$out_base"
@@ -499,10 +448,7 @@ run_one_replicate() {
     run_pixy_new new_multi
     (( RUN_FST_BIALLELIC )) && run_pixy_fst_biallelic
 
-    # pixy 0.95.01 (old) — only for diploid arms with pi or dxy.
-    # old pixy defaults --fst_maf_filter to 0.05, dropping MAF<=5% snps before
-    # WC-FST and biasing it upward (~+0.02). force 0 so old WC-FST uses the same
-    # site set as new pixy / vcftools (FigS2 agreement).
+# old pixy defaults --fst_maf_filter to 0.05 (biases WC-FST up ~0.02); 0 matches new pixy / vcftools
     if (( RUN_OLD_PIXY )); then
         mkdir -p "${rep_work}/pixy_old"
         local zarr_dir="${rep_work}/_zarr"
@@ -531,7 +477,6 @@ run_one_replicate() {
         fi
     fi
 
-    # vcftools
     if (( RUN_VCFTOOLS )); then
         mkdir -p "${rep_work}/vcftools"
         local vt_prefix="${rep_work}/vcftools/rep${seed}"
@@ -563,7 +508,6 @@ run_one_replicate() {
         esac
     fi
 
-    # aggregate
     local spec_args=()
     while IFS= read -r spec; do
         [[ -z "$spec" ]] && continue
@@ -573,7 +517,6 @@ run_one_replicate() {
         >> "$TASK_RESULTS" \
       || echo "[task ${TASK_ID} rep ${seed}] WARNING: aggregator failed" >&2
 
-    # delete
     rm -rf "$rep_work"
 }
 

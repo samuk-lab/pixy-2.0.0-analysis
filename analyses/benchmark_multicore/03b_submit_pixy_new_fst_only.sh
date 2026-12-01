@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# submit pixy 2.2.3 fst-only array jobs across all core counts
-# wraps 03_submit_pixy_new_all.sh with STATS=fst
-# 04_aggregate de-dupes by (version,stat,cores,seed) keeping last row,
-# so reruns overwrite per seed
+# clear new-pixy fst tsvs, then submit pixy 2.2.3 fst-only arrays via 03_submit_pixy_new_all.sh
 # vars: DEP, CORES, ARRAY_SPEC
 
 set -euo pipefail
@@ -18,7 +15,6 @@ DEP="${DEP:-}"
 
 RESULTS_DIR="${PROJECT_DIR}/data/results"
 
-# clear new-pixy fst tsvs for a clean run; leave old-pixy fst untouched
 echo "=== Clearing existing new-pixy FST result TSVs ===" >&2
 for ncores in ${CORES}; do
   f="${RESULTS_DIR}/pixy_new_fst_10Mb_cores_${ncores}.tsv"

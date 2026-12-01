@@ -1,17 +1,14 @@
 # figure 5 — empirical biallelic vs +multiallelic in anopheles (2n) and arenosa (4n)
-# each arm run twice through pixy (biallelic-only, --include_multiallelic_snps),
-# per-window pi/dxy/fst joined and compared
+# per-window pi/dxy/fst from biallelic-only vs --include_multiallelic_snps runs
 
 suppressPackageStartupMessages({
   library(dplyr)
   library(tidyr)
   library(readr)
   library(stringr)
-  library(forcats)
   library(purrr)
   library(ggplot2)
   library(ggh4x)        # facet_grid2: independent scales per panel
-  library(patchwork)
 })
 
 script_dir <- tryCatch(
@@ -27,6 +24,9 @@ ARMS_TSV <- here("..", "analyses", "empirical-tests", "config", "arms.tsv")
 
 fig_dir  <- here("figs")
 fig_path <- file.path(fig_dir, "Figure5_empirical.pdf")
+
+# larger type than PIXY_BASE_SIZE, this figure only
+FIG5_BASE_SIZE <- 19
 
 ##########
 # load
@@ -46,12 +46,7 @@ load_arm <- function(arm_id) {
          "\nRun 07_compare.sbatch and sync data/aggregated/ before plotting.")
   }
   d <- read_tsv(path, show_col_types = FALSE) |> mutate(arm_id = arm_id)
-  # per-window multiallelic-SNP count (count_multi.sbatch; counted directly from the
-  # filtered VCF). colour in the scatter is the multiallelic proportion -- multiallelic
-  # sites as a fraction of comparable sites (n_sites_dxy = sites with data in both pops).
-  # comparable sites are the pi/dxy denominator, so this proportion (not raw count) is what
-  # actually predicts the biallelic->multiallelic uplift: a handful of multiallelic
-  # sites in a heavily-filtered, low-denominator window moves the estimate a lot.
+  # colour = multiallelic sites / comparable sites (n_sites_dxy), from count_multi.sbatch
   mpath <- file.path(EMP_DIR, paste0(arm_id, ".multi_per_window.tsv"))
   if (file.exists(mpath)) {
     mc <- read_tsv(mpath, col_names = c("window_pos_1", "n_multi"),
@@ -121,16 +116,34 @@ fit_stats <- long |>
   mutate(label = sprintf("R^2 == %.4f", r2))
 
 ##########
-# panel a: scatter, biallelic vs +multiallelic
+# panel a: scatter
 ##########
 stat_labeller <- as_labeller(
   c(pi = "pi", dxy = "d[xy]", fst = "F[ST]"),
   default = label_parsed
 )
 
+##########
+# matched axes per panel
+##########
+# square range per panel so y = x sits at 45 degrees
+panel_lims <- long |>
+  group_by(species_label, statistic) |>
+  summarise(lo = min(c(biallelic, multi), na.rm = TRUE),
+            hi = max(c(biallelic, multi), na.rm = TRUE),
+            .groups = "drop") |>
+  mutate(pad = 0.04 * (hi - lo),
+         lo  = lo - pad,
+         hi  = hi + pad) |>
+  select(species_label, statistic, lo, hi) |>
+  pivot_longer(c(lo, hi), values_to = "v") |>
+  transmute(species_label, statistic, biallelic = v, multi = v)
+
 p_a <- ggplot(long, aes(biallelic, multi)) +
   geom_abline(slope = 1, intercept = 0,
               linetype = "dashed", colour = "grey40", linewidth = 0.4) +
+  # force square range
+  geom_blank(data = panel_lims, aes(biallelic, multi), inherit.aes = FALSE) +
   geom_point(aes(fill = multi_dens), alpha = 0.75, size = 2.5, shape = 21,
              color = "grey25", stroke = 0.2) +
   geom_smooth(method = "lm", formula = y ~ x, se = FALSE,
@@ -144,53 +157,25 @@ p_a <- ggplot(long, aes(biallelic, multi)) +
   geom_text(
     data = fit_stats,
     aes(x = -Inf, y = Inf, label = label),
-    parse = TRUE, hjust = -0.1, vjust = 1.2, size = 3.4, inherit.aes = FALSE
+    parse = TRUE, hjust = -0.1, vjust = 1.2,
+    size = 3.4 * FIG5_BASE_SIZE / 14, inherit.aes = FALSE
   ) +
   facet_grid2(species_label ~ statistic,
               scales = "free", independent = "all",
               labeller = labeller(statistic = stat_labeller)) +
   labs(x = "Biallelic estimate",
        y = "Multiallelic estimate") +
-  theme_pixy() +
-  theme(strip.text.x = element_text(hjust = 0.5, face = "plain",
-                                    size = (PIXY_BASE_SIZE - 1) * 0.85 * 1.35),
+  theme_pixy(FIG5_BASE_SIZE) +
+  # aspect.ratio: facet_grid2(independent = "all") rejects coord_fixed()
+  theme(aspect.ratio = 1,
+        strip.text.x = element_text(hjust = 0.5, face = "plain",
+                                    size = (FIG5_BASE_SIZE - 1) * 0.85 * 1.35),
         strip.text.y = element_text(face = "italic", angle = 270),
-        # small colourbar tucked into the bottom-left corner of the top-left (pi) panel
-        legend.position      = c(0.075, 0.525),
-        legend.justification = c(0, 0),
+        legend.position      = "right",
         legend.direction     = "vertical",
-        legend.background    = element_rect(fill = alpha("white", 0.7), colour = NA),
-        legend.title         = element_text(size = PIXY_BASE_SIZE - 4),
-        legend.text          = element_text(size = PIXY_BASE_SIZE - 5),
+        legend.title         = element_text(size = FIG5_BASE_SIZE - 4),
+        legend.text          = element_text(size = FIG5_BASE_SIZE - 5),
         legend.margin        = margin(2, 3, 2, 3))
-
-##########
-# panel b: percent elevation vs biallelic estimate
-##########
-# bias <- long |>
-#   filter(biallelic > 0) |>
-#   mutate(pct_elev = 100 * (multi - biallelic) / biallelic)
-# 
-# p_b <- ggplot(bias, aes(biallelic, pct_elev, colour = species_label)) +
-#   geom_hline(yintercept = 0, linetype = "dashed",
-#              colour = "grey40", linewidth = 0.4) +
-#   geom_point(alpha = 0.35, size = 0.9) +
-#   geom_smooth(method = "lm", formula = y ~ x, se = FALSE, linewidth = 0.6) +
-#   facet_wrap(~ statistic, scales = "free", ncol = 3,
-#              labeller = labeller(statistic = stat_labeller)) +
-#   scale_colour_brewer(palette = "Set2", name = NULL) +
-#   labs(tag = "b",
-#        x = "biallelic-only estimate",
-#        y = "% increase vs. biallelic estimate") +
-#   theme_pixy() +
-#   theme(
-#     legend.position      = c(0.28, 0.93),
-#     legend.justification = c(1, 1),
-#     legend.background    = element_rect(fill = alpha("white", 0.85), colour = NA),
-#     legend.text          = element_text(face = "italic", size = PIXY_BASE_SIZE - 3),
-#     legend.key.size      = unit(0.5, "lines"),
-#     legend.margin        = margin(2, 4, 2, 4)
-#   )
 
 ##########
 # compose
@@ -198,10 +183,6 @@ p_a <- ggplot(long, aes(biallelic, multi)) +
 
 fig <- p_a
 
-# fig <- (p_a / p_b) +
-#   plot_layout(heights = c(2, 1)) +
-#   plot_annotation(theme = theme(legend.position = "top"))
-
 fig
 
-pixy_save(fig, fig_path, width = 11, height = 9.5)
+pixy_save(fig, fig_path, width = 11, height = 7)

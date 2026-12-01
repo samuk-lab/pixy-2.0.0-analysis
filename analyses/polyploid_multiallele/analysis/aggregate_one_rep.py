@@ -1,32 +1,7 @@
 #!/usr/bin/env python3
-"""aggregate one replicate's pixy / vcftools output into a wide per-window tsv row.
+"""join one replicate's pixy / vcftools outputs -> one tsv row per window, one column per --column-spec.
 
-the runner (02_run_arm.sh) knows which files exist for this replicate and passes
-them via repeated --column-spec flags. joins on (chromosome, window_pos_1) and
-emits one row per window, one column per spec, in declared order.
-
-usage:
-    aggregate_one_rep.py --replicate REP_ID
-        --column-spec LABEL:FILE:KIND:VALUE_COL_CANDIDATES [--column-spec ...]
-        [--header-only]
-
-column-spec:
-  LABEL   output column name (pi_new, fst_wc_new_multi, vcftools_pi, ...)
-  FILE    path to the pixy/vcftools file for this replicate
-  KIND    pixy | vcftools_pi | vcftools_fst
-  VALUE_COL_CANDIDATES  comma-separated column names, first present wins
-
-keys: pixy = (chromosome, window_pos_1), end window_pos_2;
-      vcftools = (CHROM, BIN_START), end BIN_END.
-value cols: vcftools_pi -> PI, vcftools_fst -> WEIGHTED_FST, pixy -> avg_<stat>
-(avg_pi, avg_dxy, avg_wc_fst, avg_hudson_fst, avg_wattersons_theta, avg_tajima_d).
-
-missing file -> NA for every key other files contribute (warns to stderr).
-present file missing its value column -> exit 2 (schema mismatch, fail loud).
-
-output header: replicate  chromosome  window_pos_1  window_pos_2  <label1> ...
-one row per (chromosome, window_pos_1) any declared file contains.
---header-only emits just the header line.
+usage: aggregate_one_rep.py --replicate REP --column-spec LABEL:FILE:KIND:VALUE_COL_CANDIDATES [...] [--header-only]
 """
 
 from __future__ import annotations
@@ -117,7 +92,6 @@ def main() -> None:
     p.add_argument("--header-only", action="store_true")
     args = p.parse_args()
 
-    # parse specs into (label, path, kind, candidates)
     specs: List[Tuple[str, str, str, List[str]]] = []
     for raw in args.column_spec:
         # split on first + last colons so a windows C:/... path in FILE survives
@@ -153,7 +127,6 @@ def main() -> None:
         sys.stderr.write("[aggregate_one_rep.py] ERROR: no --column-spec given\n")
         sys.exit(2)
 
-    # read every declared file
     column_values: List[Dict[KEY, str]] = []
     win2_master: Dict[KEY, str] = {}
     for label, path, kind, cands in specs:
@@ -180,7 +153,6 @@ def main() -> None:
         )
         return
 
-    # warn on columns missing windows the union has
     for (label, path, _kind, _cands), d in zip(specs, column_values):
         missing = [k for k in all_keys if k not in d]
         if missing:

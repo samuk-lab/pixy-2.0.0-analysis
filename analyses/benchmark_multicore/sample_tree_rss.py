@@ -1,15 +1,7 @@
 #!/usr/bin/env python3
-"""Sample the peak aggregate RSS of a process tree.
+"""Sample a process tree's peak summed RSS and largest single-process RSS from /proc.
 
-`/usr/bin/time -f "%M"` reports the largest single process in a tree, not the sum
-over concurrently living processes, so it cannot support a claim about total job
-memory at a given core count. This walks /proc instead, summing RSS across the
-root process and every descendant alive at that instant.
-
-Reports both quantities so they can be compared directly:
-  tree_peak_kb  peak of the SUM over all live processes
-  proc_peak_kb  peak of the LARGEST single process (comparable to %M)
-
+Writes one line: tree_peak_kb, proc_peak_kb, n_at_peak, n_samples.
 usage: sample_tree_rss.py <root_pid> <interval_seconds> <out_tsv>
 """
 

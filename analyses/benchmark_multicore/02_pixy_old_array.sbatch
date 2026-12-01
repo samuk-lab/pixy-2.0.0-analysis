@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# run pixy 0.95.01 (zarr, single-core) on each 10 Mb vcf for one stat
-# STAT set via --export: pi, dxy, or fst. one seed per array task. window 25 kb
-# zarr build is timed on purpose (part of the 0.95.01 workflow)
-# if --bypass_filtration is absent in 0.95.01, drop it from the pixy call below
+# run pixy 0.95.01 (zarr, single-core, 25 kb windows) on each 10 Mb vcf; one seed per task; appends to data/results/.
+# STAT (pi, dxy, fst) set via --export
 # env: old_pixy (envs/pixy_old.yml)
 #SBATCH --job-name=pixy_old
 #SBATCH --output=logs/pixy_old_%x_%A_%a.out
@@ -10,7 +8,6 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8G
-# re-tune from seff after first run
 #SBATCH --partition=intel
 #SBATCH --time=0-00:30:00
 #SBATCH --array=1-100%25
@@ -125,5 +122,4 @@ flock -x "${LOCKFILE}" \
 
 echo "Seed ${seed} | stat=${STAT} | val=${val} | status=${status} | elapsed=${elapsed_s}s"
 
-# clean up per-seed dir and zarr
 rm -rf "${RUN_DIR}" "${ZARR_SEED}"

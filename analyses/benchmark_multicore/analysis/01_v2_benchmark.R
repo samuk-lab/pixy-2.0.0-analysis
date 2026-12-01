@@ -1,11 +1,7 @@
 library(tidyverse)
 
-# plot the pixy multicore benchmark:
-#   0.95.01 single core (zarr, n_cores == "0.95.01") vs 2.2.3 at 1/2/4/8/16 cores (tabix)
-# in:  ../data/results/all_cells_long.tsv (from 04_aggregate_summaries.sh)
-# out: figs/
-# 2.2.3 per-cell tsvs pack timing into Elapsed_s as "elapsed user sys rss";
-# elapsed_s and rss_kb parsed out below
+# plot the pixy multicore benchmark: 0.95.01 single core vs 2.2.3 at 1/2/4/8/16 cores
+# in: ../data/results/all_cells_long.tsv; out: figs/
 
 script_dir <- tryCatch(
   dirname(rstudioapi::getActiveDocumentContext()$path),
@@ -27,7 +23,7 @@ dat <- dat |>
   mutate(
     # elapsed_s for 2.2.3 is "elapsed user sys rss"
     elapsed_s_clean = as.numeric(str_extract(elapsed_s, "^[0-9.]+")),
-    # rss = last token; 0.95.01 rss_kb already clean
+    # rss = last token
     rss_kb_clean = case_when(
       pixy_version == "2.2.3" ~ as.numeric(str_extract(elapsed_s, "[0-9]+$")),
       TRUE                    ~ as.numeric(rss_kb)

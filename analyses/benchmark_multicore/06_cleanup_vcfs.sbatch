@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
 # delete each seed's vcf (.vcf.gz + .tbi) once all pixy jobs are done
-# submitted by 05_submit_all_waves.sh with afterok on every pixy array job,
-# so a vcf is removed only after all arms have read it
-# safe to run manually for an already-processed seed
+# submit after all timing and memory jobs finish
 #SBATCH --job-name=cleanup_vcfs
 #SBATCH --output=logs/cleanup_%A_%a.out
 #SBATCH --error=logs/cleanup_%A_%a.err

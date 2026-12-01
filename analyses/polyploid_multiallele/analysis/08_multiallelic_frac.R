@@ -1,10 +1,6 @@
 #!/usr/bin/env Rscript
-# multiallelic-fraction sweep across theta: bias of biallelic-only pi vs
-# multiallelic-aware pi as theta = 4*Ne*mu grows (more multiallelic sites).
-# relates to Sopniewski et al. 2024 (excluding multiallelic sites biases het).
-#
-# inputs: ../data/aggregated/pi_dip_1pop_theta{005,010,025,050,100}.tsv
-# -> figs/08_multiallelic_frac.pdf
+# bias of biallelic-only vs multiallelic-aware pi across theta = 4*Ne*mu
+# reads data/aggregated/pi_*_1pop_theta*.tsv -> multiallelic_frac_summary.tsv + figs/08_multiallelic_frac.pdf
 
 suppressPackageStartupMessages({
     library(tidyverse)
@@ -15,17 +11,10 @@ dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
 
 sim_params <- read_tsv("../config/sim_params.tsv", show_col_types = FALSE)
 
-# the theta sweep ran at 2n/4n/6n/8n, but the multiallelic analysis (Figure 4)
-# reports 2n and 8n only (decision 2026-07-15). the 4n/6n arms are simulated and
-# aggregated, just not carried here. Figure 3's ploidy x missingness grid is a
-# different arm set (pi_*_miss*, dxy_*_miss*) and still uses all four ploidies.
+# Figure 4 reports 2n and 8n only
 FIG4_PLOIDIES <- c("diploid", "octoploid")
 
-# match the pi 1-pop theta arms only. "_theta" alone also matches dxy_*_2pop_theta*,
-# which since 2026-07-14 carry pi in --stats -- but that pi is one population's
-# diversity within the 2-pop split (E[pi_w] = 0.138 at theta = 0.1), not the
-# panmictic pi this sweep is about (E[pi] = 0.088). the loose filter would double
-# every cell and put two points per theta in Figure 4's pi row. keep the anchor.
+# anchor on ^pi_.*_1pop: dxy_*_2pop_theta* arms also carry (within-pop) pi
 theta_arms <- sim_params |>
     filter(str_detect(arm, "^pi_.*_1pop_theta")) |>
     mutate(
@@ -71,7 +60,7 @@ load_arm <- function(arm_row) {
 all <- bind_rows(lapply(seq_len(nrow(theta_arms)), function(i) load_arm(theta_arms[i, ])))
 
 if (nrow(all) == 0) {
-    cat("No Phase G aggregated TSVs found yet.\n")
+    cat("No aggregated theta-arm TSVs found yet.\n")
     quit(status = 0)
 }
 
@@ -89,8 +78,7 @@ summary_tbl <- all |>
         bias_pct    = 100 * bias / theoretical
     )
 
-# one row per (ploidy, theta, estimator). a second arm matching the filter would
-# add a duplicate row (two points per theta in Figure 4's pi row). fail loud.
+# guard against a second arm matching the filter
 stopifnot(
     nrow(summary_tbl) ==
         nrow(distinct(summary_tbl, ploidy, theta_nominal, estimator))

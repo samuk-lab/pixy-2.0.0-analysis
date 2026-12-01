@@ -118,9 +118,7 @@ gatk --java-options "-Xmx32g -XX:ParallelGCThreads=2" GenotypeGVCFs \
     --tmp-dir "${TMP_DIR}"
 [[ -s "${RAW_VCF}.tbi" ]] || bcftools index -t "${RAW_VCF}"
 
-# drop combined gvcf; keep the raw vcf (05c_filter finalizes the all-sites vcf).
-# NB 05c defers --trim-alt-alleles until after FORMAT/PL is stripped, so the
-# ploidy-4 PL-length crash in bcftools 1.23.1 is still avoided
+# drop combined gvcf; 05c trims alt alleles only after stripping PL (bcftools 1.23.1 ploidy-4 crash)
 rm -f "${COMBINED_GVCF}"{,.tbi}
 
 info "[${ARM_ID}] raw all-sites VCF: ${RAW_VCF}"

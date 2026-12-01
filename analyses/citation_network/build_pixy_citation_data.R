@@ -1,22 +1,12 @@
 #!/usr/bin/env Rscript
 
-# citing-paper metadata for korunes & samuk 2021 pixy (doi 10.1111/1755-0998.13326)
-# writes subject_counts.csv (subject_area, n_citing_papers) and
-# pixy_citations_per_year.csv (year, citations_added, cumulative), feeds figures/Figure_S1_Citations.R
-#
-# env vars:
-#   OPENALEX_API_KEY, OPENALEX_EMAIL  polite pool / rate limits
-#   FOCAL_DOI         default 10.1111/1755-0998.13326
-#   OUT_DIR           default pixy_citer_topic_network_output
-#   MAX_CITERS        default Inf (number to cap)
-#   SUBJECT_LEVEL     domain, field, subfield, topic (default subfield)
-#   INSTALL_MISSING_PACKAGES   default TRUE
+# fetch OpenAlex metadata for papers citing pixy (korunes & samuk 2021, doi 10.1111/1755-0998.13326)
+# writes subject_counts.csv and pixy_citations_per_year.csv to OUT_DIR for figures/Figure_S1_Citations.R
+# env: OPENALEX_API_KEY, OPENALEX_EMAIL, FOCAL_DOI, OUT_DIR, MAX_CITERS, SUBJECT_LEVEL, INSTALL_MISSING_PACKAGES
 
 ##########
 # configuration
 ##########
-# OPENALEX_EMAIL joins the polite pool, passed as mailto. optional
-# https://docs.openalex.org/how-to-use-the-api/rate-limits-and-authentication
 
 env_chr <- function(name, default) {
   x <- Sys.getenv(name, unset = NA_character_)
@@ -243,13 +233,11 @@ citer_tbl <- tibble::tibble(
   publication_year = purrr::map_int(citing_works, ~ as_int1(.x$publication_year))
 )
 
-# subject_counts.csv
 subject_counts <- citer_tbl |>
   dplyr::count(subject_area, sort = TRUE, name = "n_citing_papers")
 
 readr::write_csv(subject_counts, file.path(out_dir, "subject_counts.csv"))
 
-# pixy_citations_per_year.csv
 per_year <- citer_tbl |>
   dplyr::filter(!is.na(publication_year)) |>
   dplyr::count(publication_year, name = "citations_added") |>

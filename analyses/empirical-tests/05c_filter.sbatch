@@ -8,19 +8,8 @@
 #SBATCH --array=1-2
 #SBATCH --output=logs/filter_vcf_%A_%a.out
 #SBATCH --error=logs/filter_vcf_%A_%a.err
-# build a filtered all-sites vcf from the raw gatk vcf, pixy-safe:
-#   1. genotype DP below MIN_DP -> missing (denominator stays correct)
-#   2. drop indels + SNPs within SNP_GAP bp of an indel (near-indel misalignment
-#      is a top source of spurious multiallelic SNPs); keep SNP + invariant only
-#   3. gatk hard filters + ExcessHet on variant sites; failing SITES dropped (invariants kept)
-#   4. mappability mask from 05b (variant + invariant alike)
-#   5. site depth band: drop sites with INFO/DP outside [qlo,qhi] quantiles
-#   6. max-missing: each pop must have >= MIN_PRESENT called genotypes
-#   7. strip FORMAT annots + trim unused alt alleles (as 03/05)
-# steps 2,4-6 are symmetric over variant + invariant sites, so pixy denominators
-# stay honest. array: 1=anopheles(2n) 2=arenosa(4n). reuses *.gatk.p*.raw.vcf.gz
-# (INFO DP/QD/FS/MQ/SOR/ExcessHet + FORMAT DP), NOT a re-call. this is the SOLE producer
-# of the canonical <arm>.all_sites.vcf.gz that 06_run_pixy consumes (03/05 emit raw only)
+# filter the raw gatk all-sites vcf (*.gatk.p*.raw.vcf.gz) into <arm>.all_sites.vcf.gz for 06_run_pixy
+# steps 2 and 4-6 treat variant and invariant sites alike; array: 1=anopheles(2n) 2=arenosa(4n)
 set -euo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-${SLURM_SUBMIT_DIR:-$(cd "$(dirname "$0")" && pwd)}}"
@@ -102,8 +91,7 @@ bcftools index -t "${GT_VCF}"
 
 ##########
 # 2. drop indels + near-indel SNPs; keep SNP + invariant only
-# --SnpGap needs indels present, so this runs before VariantFiltration; TYPE
-# membership drops any record carrying an indel/mnp/other allele (incl. mixed)
+# --SnpGap needs indels present, so this runs before VariantFiltration
 ##########
 info "[${ARM_ID}] flag SNPs within ${SNP_GAP} bp of an indel, drop indels + flagged SNPs"
 rm -f "${SNP_VCF}"{,.tbi}
@@ -179,7 +167,6 @@ TAGGED_VCF="${VCF_DIR}/${ARM_ID}.ftags.vcf.gz"
 rm -f "${TAGGED_VCF}"{,.tbi}
 bcftools +fill-tags "${DPBAND_VCF}" -Oz -o "${TAGGED_VCF}" -- -S "${GROUPS_TSV}" -t 'F_MISSING'
 bcftools index -t "${TAGGED_VCF}"
-# exclude a site if any population exceeds the missing threshold
 MISS_EXPR=""
 for p in "${POPS[@]}"; do
     [[ -n "${MISS_EXPR}" ]] && MISS_EXPR+=" || "
@@ -204,7 +191,6 @@ rm -f "${OUT_VCF}"{,.tbi}
 bcftools view --threads "${THREADS}" --trim-alt-alleles "${NOPL_VCF}" -Oz -o "${OUT_VCF}"
 bcftools index -t "${OUT_VCF}"
 
-# drop intermediates, keep the filtered all-sites vcf
 rm -f "${GT_VCF}"{,.tbi} "${SNP_VCF}"{,.tbi} "${FLAG_VCF}"{,.tbi} "${SITEPASS_VCF}"{,.tbi} \
       "${MASK_VCF}"{,.tbi} "${DPBAND_VCF}"{,.tbi} "${TAGGED_VCF}"{,.tbi} \
       "${MISS_VCF}"{,.tbi} "${NOPL_VCF}"{,.tbi} "${GROUPS_TSV}"

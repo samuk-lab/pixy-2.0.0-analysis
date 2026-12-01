@@ -35,7 +35,6 @@ dat <- read_tsv(here("..", "analyses", "benchmark_multicore",
   ) |>
   filter(status == "OK", !is.na(elapsed_s_clean))
 
-# per-cell median
 medians <- dat |>
   group_by(pixy_version, statistic, n_cores_num) |>
   summarise(median_s = median(elapsed_s_clean), .groups = "drop")
@@ -53,13 +52,13 @@ speedup_old <- medians |>
   mutate(speedup = baseline_old / median_s)
 
 ##########
-# panel a: speedup vs 0.95.01
+# panel a: speedup
 ##########
-speedup_old_labels <- speedup_old %>%
-  arrange(statistic, n_cores_num) %>%
-  mutate(median_s = round(median_s, 1)) %>%
-  group_by(statistic) %>%
-  filter(row_number() %% 2 == 1) %>%  # every other point
+speedup_old_labels <- speedup_old |>
+  arrange(statistic, n_cores_num) |>
+  mutate(median_s = round(median_s, 1)) |>
+  group_by(statistic) |>
+  filter(row_number() %% 2 == 1) |>  # every other point
   ungroup()
 
 (p_a <- ggplot(speedup_old,
@@ -99,12 +98,10 @@ speedup_old_labels <- speedup_old %>%
   ))
 
 ##########
-# panel b: peak memory of the whole process tree
+# panel b: peak memory
 ##########
-# Tree_peak_kb (from 05_memory_aggregate.sbatch) is the peak *sum* over all live
-# processes, not the largest single process — the %M column in all_cells_long.tsv
-# is per-process and undercounts a multicore run. memory arms were run at 1/4/16
-# cores only, so panel b has three x positions where panel a has five.
+# Tree_peak_kb = peak summed over all processes; %M is per-process and undercounts
+# memory arms ran at 1/4/16 cores only
 mem_dir <- here("..", "analyses", "benchmark_multicore", "data", "results")
 
 read_mem <- function(path) {
@@ -125,8 +122,7 @@ mem <- list.files(mem_dir, pattern = "^pixy_mem_.*\\.tsv$", full.names = TRUE) |
     pixy_version = factor(Pixy_version, levels = c("0.95.01", "2.2.3"))
   )
 
-# 0.95.01 is single-process and single-core; its footprint is within ~1% across
-# the three statistics, so one pooled baseline line rather than three
+# one pooled 0.95.01 baseline (within ~1% across statistics)
 baseline_mb <- mem |>
   filter(pixy_version == "0.95.01") |>
   pull(tree_peak_mb) |>
@@ -146,8 +142,7 @@ mem_summary <- mem_new |>
     .groups = "drop"
   )
 
-# tree peak is linear in cores (per-worker footprint is flat, see proc_peak_mb),
-# so solve the fit for the core count at which 2.2.3 reaches the 0.95.01 footprint
+# core count where the linear fit reaches the 0.95.01 baseline
 crossover <- mem_new |>
   group_by(statistic) |>
   group_modify(~ {

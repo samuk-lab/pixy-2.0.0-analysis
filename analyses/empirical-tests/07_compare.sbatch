@@ -55,8 +55,7 @@ def load(prefix_dir, variant, stat):
     return df
 
 def flatten_col(c, tag):
-    # flatten the 2-level MultiIndex from pivot_table: keep index cols verbatim,
-    # rename (value, pop) pairs to <value>_<pop>_<tag>
+    # (value, pop) -> <value>_<pop>_<tag>; index cols kept verbatim
     if isinstance(c, str):
         return c
     if c[1] == "":
@@ -107,11 +106,9 @@ fst = pd.merge(
     on=["pop1","pop2","chromosome","window_pos_1","window_pos_2"], how="outer",
 )
 
-# merge all on (chromosome, window_pos_1, window_pos_2)
 out = pi.merge(dxy, on=["chromosome","window_pos_1","window_pos_2"], how="outer") \
         .merge(fst, on=["pop1","pop2","chromosome","window_pos_1","window_pos_2"], how="outer")
 
-# reorder cols
 front = ["chromosome","window_pos_1","window_pos_2","pop1","pop2"]
 out = out[[c for c in front if c in out.columns] +
           [c for c in out.columns if c not in front]]

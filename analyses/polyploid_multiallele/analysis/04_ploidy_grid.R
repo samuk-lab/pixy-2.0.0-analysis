@@ -1,8 +1,5 @@
 #!/usr/bin/env Rscript
-# pi and dxy across the ploidy grid {2,4,6,8}, 1-pop and 2-pop, zero missingness.
-# reads the diploid/tetraploid arms + pi_hex_1pop, pi_oct_1pop, dxy_hex_2pop,
-# dxy_oct_2pop.
-# -> figs/04_ploidy_grid.pdf (mean +/- 95% interval per estimator, theoretical dashed)
+# pi and dxy across ploidy {2,4,6,8}, zero missingness -> ploidy_grid_summary.tsv + figs/04_ploidy_grid.pdf
 
 suppressPackageStartupMessages({
     library(tidyverse)
@@ -36,7 +33,6 @@ load_arm <- function(arm_row) {
         return(tibble())
     }
     df <- read_tsv(f, show_col_types = FALSE)
-    # old + new schema both work for this stat (pi or dxy)
     value_cols <- intersect(names(df), paste0(arm_row$stat, c("_old", "_new", "_new_multi")))
     if (length(value_cols) == 0) return(tibble())
     df |>

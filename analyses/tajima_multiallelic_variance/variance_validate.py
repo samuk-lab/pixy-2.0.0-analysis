@@ -1,57 +1,7 @@
 #!/usr/bin/env python
-"""is the eta-substituted tajima's d variance term calibrated at true polyploidy?
-
-the mutation-count (eta = sum(k-1)) estimator has two externally validated arms
-and one unvalidated:
-
-  * theta_W  -> matches Tajima 1996 closed-form E(s*)/a1 to ~1e-5 across ploidy
-                (analysis/thetaw_tajimaD_summary.tsv)
-  * pi       -> matches tskit's unbiased pairwise pi to ~1e-16
-  * variance -> calc_tajima_d_stdev computes e1*eta + e2*eta*(eta-1), but the
-                Tajima 1989 constants are derived for S segregating sites under
-                infinite sites. substituting eta treats two mutations sharing a
-                site as two independent units. never externally checked.
-
-the D floor in neutral_tajimaD_reference.tsv can't check it: that floor comes from
-eta_stats, the same variance machinery under test, so "pipeline D matches the floor"
-is an implementation check not a calibration one.
-
-the one prior direct test (results/run.log, sd(D) at r=0) is invalid: it came from
-analyze.py, which called allel.read_vcf without numbers=, silently truncating every
-polyploid genotype to its first 2 alleles. every "polyploid" cell there was diploid --
-visible as a total absence of the ploidy trend the correct re-sim shows (D_old flat
-~-0.01 across 2n-8n vs +0.069 -> +0.180 in eta_validate.py). see handoff.md.
-
-design: drive msprime directly to a GenotypeArray. no VCF is written, so the truncating
-reader can't apply and the ~0.01 vcfsim-VCF D residual (handoff.md) is out of the loop.
-
-two recombination regimes. r=0 (one non-recombining tree per locus) is the only regime
-where Tajima's analytic variance is derived and sd(D)=1 is the right target -- the clean
-test of the substitution. r=mu matches the figure 2/3 arms and measures how far
-recombination alone moves sd(D); it can't discriminate between estimators, since the
-analytic variance is wrong there for any tajima's d.
-
-the pre-existing figures (sd ~0.85 at r=0, ~0.19 at r=mu, from results/run.log) came from
-the ploidy-truncated run above and at a different theta (0.025 vs the figure 2/3 regime's
-4*NE*mu = 0.0378). this script supersedes them: sd ~0.88 at r=0, ~0.16 at r=mu, at true
-polyploidy and the figures' own parameters.
-
-two mutation models per ploidy:
-
-  * infinite  -> discrete_genome=False. no homoplasy, every k=2, so eta == S and D_new is
-                 arithmetically identical to D_old. positive control: if sd(D) is not ~1
-                 here the harness (or Tajima's variance at this theta) is the problem, not
-                 the eta substitution.
-  * jc69      -> discrete_genome=True + JC69. recurrent mutation -> multiallelic sites.
-                 the actual test: how far does sd(D_new) drift from the infinite-sites
-                 control as multiallelic fraction rises with n?
-
-reading the result: compare sd(D_new) against sd(D_old) in the jc69 arm and against the
-infinite-sites control. the control absorbs whatever finite-theta departure from sd=1
-Tajima's variance already has, isolating the eta effect.
-
-env: pixy-py311-test (pixy + scikit-allel + msprime), PYTHONPATH -> pixy checkout.
-override reps with N_REPS.
+"""calibration of the eta-substituted tajima's d variance at true polyploidy, simulated with msprime.
+sweeps ploidy x mutation model (infinite, jc69) x recombination (r=0, r=mu); writes results/variance_sweep.tsv.
+env: pixy-py311-test (pixy + scikit-allel + msprime), PYTHONPATH -> pixy checkout; override reps with N_REPS.
 """
 
 from __future__ import annotations
@@ -76,18 +26,12 @@ PLOIDIES = [2, 4, 6, 8]
 N_REPS = int(os.environ.get("N_REPS", "2000"))
 SEED = 20260715
 
-# recombination regimes. r=0 is where Tajima's variance is derived and sd(D)=1 is the right
-# target. r=mu matches the figure 2/3 arms, only measures how far recombination moves sd(D)
+# r=0: tajima's variance derived, sd(D)=1 target; r=mu: figure 2/3 arms
 RECOMB = {"r0": 0.0, "rmu": MU}
 
 
 def both_stats(gt: GenotypeArray):
-    """tajima's d by site counting (master) and mutation counting (branch).
-
-    both share pixy's _harmonic_sum / calc_tajima_d_stdev and the same pi, so the
-    only difference is what goes into the per-n counter. None if the window has no
-    usable variation.
-    """
+    """tajima's d by site counting (D_old) and mutation counting (D_new); None if no usable variation."""
     ac = gt.count_alleles()
     if int(np.count_nonzero(ac.sum(axis=1))) == 0:
         return None
@@ -100,8 +44,7 @@ def both_stats(gt: GenotypeArray):
     n_per = variant.sum(axis=1)
     k_per = np.count_nonzero(variant, axis=1)
 
-    # pixy master: one tally per variant row, keyed by n. counts monomorphic-for-alt
-    # rows (k==1) as segregating -- what the old figure numbers did
+    # one tally per variant row, keyed by n; k==1 alt-fixed rows count as segregating
     site_counts: Counter = Counter(int(x) for x in n_per.tolist())
     # branch: sum of (k-1) over rows with k>=2
     eta_counts: Counter = Counter()
@@ -109,11 +52,7 @@ def both_stats(gt: GenotypeArray):
         if k_i >= 2:
             eta_counts[int(n_i)] += int(k_i) - 1
 
-    # denominator inputs, shared by both arms, so the only difference between D_old and D_new
-    # is the counting currency (sites vs mutations). denominator is pixy's post-#160 form: one
-    # evaluation at the pooled mean n (see calc_tajima_d_stdev). with no missing data every
-    # site has the same n, so this equals a per-class evaluation; only matters under ragged
-    # missingness, which this script doesn't simulate
+    # denominator inputs shared by both arms (pixy's pooled-mean-n form)
     per_site_n = ac.sum(axis=1)
     total_allele_count = int(per_site_n[per_site_n > 0].sum())
     num_sites = int(np.count_nonzero(per_site_n))
@@ -156,9 +95,7 @@ def run_cell(ploidy, model, n_reps, recomb_label="r0"):
     )
     n_chrom = N_IND * ploidy
 
-    # ploidy=1 with population_size=2*NE reproduces the vcfsim coalescent timescale
-    # (theta = 4*NE*mu, constant across organism ploidy; only n_chrom varies). see
-    # calibrate_neutral_tajimaD.py. recombination_rate=0 -> one tree per locus
+    # ploidy=1 with population_size=2*NE reproduces the vcfsim timescale (theta = 4*NE*mu)
     anc = msprime.sim_ancestry(
         samples=n_chrom,
         ploidy=1,

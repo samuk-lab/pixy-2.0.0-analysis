@@ -1,0 +1,3 @@
+pair_id	enzyme1	site1	cut1	enzyme2	site2	cut2	min_len	max_len
+ecoRI_mspI	EcoRI	GAATTC	1	MspI	CCGG	1	300	400
+pstI_mspI	PstI	CTGCAG	5	MspI	CCGG	1	300	400

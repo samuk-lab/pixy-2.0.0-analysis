@@ -1,24 +1,7 @@
 #!/usr/bin/env python3
-"""validate the Figure-4 FST rerun at n = 2000 (2026-07-15).
-
-produces the numbers in finite_sites_fst_derivation.md section 5.4 and
-HANDOFF_fst_multiallelic_2026-07-14.md. run from this directory:
-    python validate_fst_rerun.py
-
-reads ../data/aggregated/dxy_*_2pop_theta*.tsv (rerun, pixy 02d6d91) and
-../data/aggregated/_pre_fstfix_2026-07-14/ (pre-fix backup).
-
-three checks:
-  1. new_multi_fstbi reproduces the pre-fix new_multi column exactly -> the old
-     mislabelled column was the "read multiallelic in, filter FST to biallelic"
-     estimand, not garbage.
-  2. pooled FST vs each estimator's own expectation, bootstrap SE over reps. the
-     ratio test from the derivation's section 5.4 is NOT reproduced: it assumes
-     bi == E_inf exactly (false), so fails at n = 2000 for unrelated reasons.
-  3. E[FST]_finite = 1 - E[pi_w]/E[dxy] against the data.
-
-pooling is ratio-of-sums (Bhatia 2013): FST = sum(num)/sum(den); averaging
-per-window or per-rep ratios is Jensen-biased downward.
+"""validate the Figure-4 FST rerun at n = 2000 (numbers in finite_sites_fst_derivation.md section 5.4).
+reads ../data/aggregated/dxy_*_2pop_theta*.tsv and the pre-fix backup _pre_fstfix_2026-07-14/.
+usage: python validate_fst_rerun.py  (run from this directory)
 """
 
 import csv
@@ -127,11 +110,7 @@ def mean_col(rows, col):
 
 
 def boot_pooled(rows, suffixes, nboot=NBOOT, seed=SEED):
-    """bootstrap over replicates -- the independent simulation unit.
-
-    windows within a replicate share a genealogy, so the replicate (not the
-    window) is what gets resampled.
-    """
+    """bootstrap over replicates (windows within a replicate share a genealogy)."""
     byrep = defaultdict(list)
     for r in rows:
         byrep[r["replicate"]].append(r)

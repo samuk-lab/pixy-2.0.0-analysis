@@ -1,0 +1,4 @@
+arm	sequence_length	recombination_rate	n_loci	locus_len	spacing	n_replicates	seed_start	notes
+dispersed	500000	5.49e-9	50	350	10000	1000	1	50 RAD-like loci 10 kb apart with r=mu, effectively unlinked (4Ner x 10 kb ~ 378)
+contiguous	17500	0	1	17500	17500	1000	1	same total length as one non-recombining locus, Tajima (1989) variance assumptions hold
+contiguous_rec	17500	5.49e-9	1	17500	17500	1000	1	same, with recombination within the locus

@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
 """
-reproduce figure 2 (tajima's d / watterson's theta vs ploidy) under the jc69 sim
-model, pixy's multiallelic estimator vs the mutation-count (eta) estimator.
-
-per ploidy cell: simulate N_OBS neutral 10kb windows at figure-2 params
-(Ne=1720600, mu=5.49e-9, r=mu, sample_size=10), record per window
-  - tajimaD_multi, thetaw_multi  : pixy.calc (the 'new_multi' columns)
-  - tajimaD_eta,   thetaw_eta     : eta_tajima
-multi values are the validation anchor: per-ploidy means should reproduce the
-stored thetaw_tajimaD_summary.tsv 'new_multi' rows.
-
-writes one row per window for aggregate_eta.py (per-ploidy means, 2.5/97.5% quantiles).
+reproduce figure 2 tajima's d / watterson's theta for one ploidy: pixy multiallelic vs mutation-count (eta) estimator.
+appends one row per simulated 10 kb window to --raw for aggregate_eta.py.
 """
 
 from __future__ import annotations
@@ -31,8 +22,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from eta_tajima import eta_stats  # noqa: E402
 from pixy.calc import calc_tajima_d, calc_watterson_theta  # noqa: E402
 
-VCFSIM_PY = os.environ.get("VCFSIM_PY", "/home/ksamuk/miniconda3/envs/vcfsim/bin/python")
-VCFSIM_SRC = os.environ.get("VCFSIM_SRC", "/mnt/f/Dropbox/02_Projects/vcfsim")
+VCFSIM_PY = os.environ.get("VCFSIM_PY", "python")
+VCFSIM_SRC = os.environ.get("VCFSIM_SRC", "")
 TMPROOT = os.environ.get("ROUTEB_TMP", "/tmp")
 
 
