@@ -132,6 +132,8 @@ sb <- rd("support_breakdown.tsv")
 emit("- Additional alleles: %s", paste(sprintf("%s %s (single copy %.0f%%; a carrier with < 2 reads %.1f%%)",
      sb$species, format(sb$n_extra_alleles, big.mark = ","), 100 * sb$frac_singleton,
      100 * sb$frac_weak_carrier), collapse = "; "))
+emit("- Reads in the weakest carrier: %s", paste(sprintf("%s median %d, >= 5 reads in every carrier %.0f%%",
+     sb$species, as.integer(sb$median_min_reads), 100 * sb$frac_min_reads_ge5), collapse = "; "))
 ul <- rd("uplift_ladder_summary.tsv")
 for (lv in c("L0", "L1", "L2", "L4")) {
     d <- ul |> filter(level == lv) |> group_by(species) |>

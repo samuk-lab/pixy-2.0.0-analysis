@@ -68,10 +68,10 @@ p_copies <- ggplot(copies, aes(copies_bin, 100 * frac)) +
 # panel c: uplift vs support
 ##########
 level_labels <- c(L0 = "none",
-                  L1 = "≥ 2 reads\nper carrier",
+                  L1 = "≥ 2 reads\nper individual",
                   L2 = "≥ 2 copies",
-                  L3 = "≥ 2 carriers",
-                  L4 = "≥ 2 carriers,\n≥ 2 reads each")
+                  L3 = "≥ 2 individuals",
+                  L4 = "≥ 2 individuals,\n≥ 2 reads each")
 
 ladder <- read_tsv(file.path(MOD_DIR, "uplift_ladder_summary.tsv"), show_col_types = FALSE) |>
   mutate(species = species_factor(species),
